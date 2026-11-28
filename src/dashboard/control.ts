@@ -190,8 +190,9 @@ async function handleControl(
         const values: Record<string, string> = {};
         for (const [key, value] of Object.entries(raw)) values[key] = stringValue(value);
         try {
+            // applySettings drops this process's cache row; other shards pick
+            // the write up when their 5 s settings TTL expires.
             await saveSettings(client, guildId, values);
-            client.clearGuildSettingsCache(guildId);
             json(res, 200, { ok: true });
         } catch (error) {
             if (error instanceof SettingValidationError) {

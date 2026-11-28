@@ -377,7 +377,11 @@ export async function saveSettings(
     await client.db.applySettings(guildId, entries, autoplay);
 }
 
-/** Single-key compatibility wrapper for the reset button and API clients. */
+/**
+ * Single-key wrapper over `saveSettings`. No production path calls it — the
+ * dashboard posts whole forms — but `tests/dashboard-settings.test.mjs` drives
+ * the source/seed merge rules through it, so it stays.
+ */
 export async function saveSetting(
     client: BootstrapClient,
     guildId: string,

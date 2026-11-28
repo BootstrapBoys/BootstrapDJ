@@ -148,10 +148,6 @@ export async function dashboardGuilds(
     return visible.filter((row): row is DashboardGuild => row !== null);
 }
 
-export function dashboardGuildIds(client: BootstrapClient): string[] {
-    return [...client.guilds.cache.keys()];
-}
-
 export function playerSnapshot(player: Dispatcher | undefined): PlayerSnapshot | null {
     if (!player) return null;
     return {

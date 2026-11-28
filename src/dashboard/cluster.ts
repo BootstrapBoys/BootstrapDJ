@@ -234,31 +234,3 @@ export async function remoteFilter(
         }
     );
 }
-
-/** Settings are cached per process; every shard must drop its copy. */
-export async function clearSettingsCaches(client: BootstrapClient, guildId: string): Promise<void> {
-    if (!client.shard) {
-        client.clearGuildSettingsCache(guildId);
-        return;
-    }
-    try {
-        await client.shard.broadcastEval(
-            (shard, context) => {
-                const host = (
-                    value: Client
-                ): value is Client & {
-                    clearGuildSettingsCache(guildId: string): void;
-                } => typeof Reflect.get(value, 'clearGuildSettingsCache') === 'function';
-                if (host(shard)) shard.clearGuildSettingsCache(context.guildId);
-                return true;
-            },
-            { context: { guildId } }
-        );
-    } catch (error) {
-        client.logger.warn(
-            `[dashboard] settings cache invalidation failed: ${
-                error instanceof Error ? error.message : String(error)
-            }`
-        );
-    }
-}
