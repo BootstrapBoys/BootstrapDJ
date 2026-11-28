@@ -36,6 +36,9 @@ function makeHarness({ response, settings = {}, current = null } = {}) {
         enqueue(track) {
             this.queue.push(track);
         },
+        seedPlaylist(tracks) {
+            this.seeds = tracks;
+        },
         async isPlaying() {
             if (!this.current && this.queue.length) this.current = this.queue.shift();
         },
@@ -107,6 +110,47 @@ test('a setup playlist reports the accepted count, not the requested total', asy
 
     const descriptions = harness.sent.map(payload => payload.embeds[0].data.description);
     assert.ok(descriptions.some(text => /Added 2 tracks to the queue \(1 skipped\)/.test(text)));
+});
+
+test('a setup playlist stops at the guild total-length cap', async () => {
+    const harness = makeHarness({
+        response: {
+            loadType: LoadType.PLAYLIST,
+            data: {
+                tracks: [
+                    rawTrack('first', 100_000),
+                    rawTrack('second', 100_000),
+                    rawTrack('third', 100_000),
+                ],
+            },
+        },
+        settings: { maxplaylistlength: '150' },
+    });
+
+    await setupStart(harness.client, 'query', harness.player, harness.message);
+
+    const descriptions = harness.sent.map(payload => payload.embeds[0].data.description);
+    assert.ok(descriptions.some(text => /Added 1 track to the queue \(2 skipped\)/.test(text)));
+    assert.equal(harness.player.current.info.title, 'first');
+    assert.equal(harness.player.queue.length, 0);
+});
+
+test('a setup playlist seeds autoplay from the accepted batch', async () => {
+    const harness = makeHarness({
+        response: {
+            loadType: LoadType.PLAYLIST,
+            data: {
+                tracks: [rawTrack('first'), rawTrack('second'), rawTrack('third')],
+            },
+        },
+    });
+
+    await setupStart(harness.client, 'query', harness.player, harness.message);
+
+    assert.deepEqual(
+        harness.player.seeds.map(track => track.info.title),
+        ['first', 'second', 'third']
+    );
 });
 
 test('the setup panel shows the actually playing track after a single request', async () => {

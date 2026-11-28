@@ -287,19 +287,32 @@ async function setupStart(
             );
         }
 
-        let accepted = 0;
+        const accepted: Song[] = [];
+        let playlistDuration = 0;
         const wanted = result.data.tracks.slice(0, limits.maxPlaylistTracks || undefined);
         for (const raw of wanted) {
+            // Same total-length cap as /play (PlayRequest.ts): keep the tracks
+            // that fit and stop at the first one that does not.
+            const trackLength = raw.info.isStream ? 0 : raw.info.length;
+            if (
+                limits.maxPlaylistLength > 0 &&
+                playlistDuration + trackLength > limits.maxPlaylistLength * 1000
+            ) {
+                break;
+            }
+            playlistDuration += trackLength;
             const track = player.buildTrack(raw, message.author);
             if (checkTrack(player, track, message.author.id, limits, [], lang)) continue;
-            player.enqueue(track, true, false);
-            accepted += 1;
+            accepted.push(track);
+            player.enqueue(track, false, false);
         }
+        // The batch defines the autoplay lanes, exactly as in PlayRequest.
+        player.seedPlaylist(accepted);
         void player.persist();
         await player.isPlaying();
-        const skipped = wanted.length - accepted;
+        const skipped = wanted.length - accepted.length;
         const addedKey =
-            accepted === 1
+            accepted.length === 1
                 ? skipped > 0
                     ? 'addedOneSkipped'
                     : 'addedOne'
@@ -309,7 +322,7 @@ async function setupStart(
         await sendTransient(
             client,
             channel,
-            copy(lang, addedKey, { count: accepted, skipped }),
+            copy(lang, addedKey, { count: accepted.length, skipped }),
             client.color.main
         );
 
