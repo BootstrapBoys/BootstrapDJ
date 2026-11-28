@@ -100,6 +100,19 @@ export interface PlaybackPorts {
 }
 
 /**
+ * The one ordering primitive: Fisher-Yates over `items` in place. `/shuffle`
+ * and `defaultshuffle` reorder the live queue through this, while the autoplay
+ * seed/chart paths pass a copy so the stored queue keeps its order.
+ */
+export function shuffleInPlace<T>(items: T[]): T[] {
+    for (let index = items.length - 1; index > 0; index -= 1) {
+        const swap = Math.floor(Math.random() * (index + 1));
+        [items[index], items[swap]] = [items[swap], items[index]];
+    }
+    return items;
+}
+
+/**
  * Owns playback transport decisions: which track starts, retry/backoff,
  * pause/resume policy, skip/seek/stop and 24/7 resume. It never talks to
  * Shoukaku, the database or the Discord client directly.
@@ -325,11 +338,7 @@ export class PlaybackEngine {
     }
 
     public shuffle(): void {
-        const queue = this.state.queue;
-        for (let i = queue.length - 1; i > 0; i--) {
-            const j = Math.floor(Math.random() * (i + 1));
-            [queue[i], queue[j]] = [queue[j], queue[i]];
-        }
+        shuffleInPlace(this.state.queue);
     }
 
     public async isPlaying(): Promise<void> {

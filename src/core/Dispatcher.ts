@@ -10,7 +10,7 @@ import {
 
 import { isFinishedTrackReason } from '../lib/TrackEndReason.js';
 import type { BootstrapClient } from './index.js';
-import { PlaybackEngine } from './player/PlaybackEngine.js';
+import { PlaybackEngine, shuffleInPlace } from './player/PlaybackEngine.js';
 import { PlaybackTimers } from './player/PlaybackTimers.js';
 import { ShoukakuPlayerPort } from './player/ShoukakuPlayerPort.js';
 import { SessionPort } from './player/SessionPort.js';
@@ -568,17 +568,10 @@ export default class Dispatcher {
         return cleaned.removed;
     }
 
+    /** A shuffled copy for the autoplay seed/chart paths; `/shuffle` reorders
+     * the live queue through the engine instead. */
     private shuffle<T>(items: T[]): T[] {
-        const result = [...items];
-        let cursor = result.length - 1;
-        while (cursor > 0) {
-            const swap = Math.floor(Math.random() * (cursor + 1));
-            const held = result[cursor];
-            result[cursor] = result[swap];
-            result[swap] = held;
-            cursor -= 1;
-        }
-        return result;
+        return shuffleInPlace([...items]);
     }
 
     private isRecent(track: Song | Track): boolean {
