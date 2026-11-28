@@ -3,7 +3,7 @@ import { LoadType } from 'shoukaku';
 
 import { defineMusicCommand } from '../../lib/musicCommand.js';
 import { tr } from '../../lib/i18nContext.js';
-import { resolveSearchEngine } from '../../lib/SearchEngine.js';
+import { searchTracks } from '../../lib/TrackSearch.js';
 
 export default defineMusicCommand({
     name: 'top',
@@ -28,19 +28,23 @@ export default defineMusicCommand({
     ],
     run: async ({ client, ctx, args }) => {
         const query = args.join(' ').trim() || 'top hits';
-        const res = await client.queue.search(query, await resolveSearchEngine(client, ctx));
-        if (!res) {
+        const result = await searchTracks(client, ctx, query);
+        if (!result.ok) {
             return await ctx.sendMessage({
                 embeds: [
                     client
                         .embed()
                         .setColor(client.color.red)
                         .setDescription(
-                            tr(ctx, client.queue.hasNode ? 'errors:searchFailed' : 'errors:noNode')
+                            tr(
+                                ctx,
+                                result.reason === 'noNode' ? 'errors:noNode' : 'errors:searchFailed'
+                            )
                         ),
                 ],
             });
         }
+        const res = result.response;
         if (res.loadType !== LoadType.SEARCH) {
             return await ctx.sendMessage({
                 embeds: [

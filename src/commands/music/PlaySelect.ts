@@ -1,10 +1,10 @@
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle, StringSelectMenuBuilder } from 'discord.js';
-import { LoadType, Track } from 'shoukaku';
+import { Track } from 'shoukaku';
 
 import { defineMusicCommand } from '../../lib/musicCommand.js';
 import { tr } from '../../lib/i18nContext.js';
 import { checkTrack, getPlayLimits } from '../../lib/PlayLimits.js';
-import { resolveSearchEngine } from '../../lib/SearchEngine.js';
+import { searchTracks, tracksFromResult } from '../../lib/TrackSearch.js';
 
 const PAGE_SIZE = 25;
 
@@ -48,27 +48,23 @@ export default defineMusicCommand({
         const player =
             existing ?? (await client.queue.create(guild, ctx.voiceChannel, ctx.channel));
 
-        const res = await client.queue.search(query, await resolveSearchEngine(client, ctx));
-        if (!res) {
+        const result = await searchTracks(client, ctx, query);
+        if (!result.ok) {
             return await ctx.sendMessage({
                 embeds: [
                     client
                         .embed()
                         .setColor(client.color.red)
                         .setDescription(
-                            tr(ctx, client.queue.hasNode ? 'errors:searchFailed' : 'errors:noNode')
+                            tr(
+                                ctx,
+                                result.reason === 'noNode' ? 'errors:noNode' : 'errors:searchFailed'
+                            )
                         ),
                 ],
             });
         }
-        const tracks: Track[] =
-            res.loadType === LoadType.PLAYLIST
-                ? res.data.tracks
-                : res.loadType === LoadType.TRACK
-                  ? [res.data]
-                  : res.loadType === LoadType.SEARCH
-                    ? res.data
-                    : [];
+        const tracks: Track[] = tracksFromResult(result.response);
         if (!tracks.length) {
             return await ctx.sendMessage({
                 embeds: [

@@ -6,7 +6,7 @@ import { checkTrack, getPlayLimits } from './PlayLimits.js';
 import { tr } from './i18nContext.js';
 import { resolvePlayer } from './PlayerResolver.js';
 import { rejectBlacklistedRequester } from './SongBlacklist.js';
-import { resolveSearchEngine } from './SearchEngine.js';
+import { searchTracks, tracksFromResult } from './TrackSearch.js';
 
 export type PlayMode = 'queue' | 'next';
 
@@ -50,15 +50,15 @@ export async function runPlayRequest(
     );
 
     const limits = await getPlayLimits(client, guild.id);
-    const searchEngine = await resolveSearchEngine(client, ctx, guildSettings);
-    const res = await client.queue.search(query, searchEngine);
+    const result = await searchTracks(client, ctx, query, guildSettings);
     const embed = client.embed();
     const destination =
         mode === 'next'
             ? tr(ctx, 'commands:core.destinationNext')
             : tr(ctx, 'commands:core.destinationQueue');
 
-    if (!res) {
+    // The node precondition was checked above, so a failure here is the request.
+    if (!result.ok) {
         await ctx.sendMessage({
             embeds: [
                 embed.setColor(client.color.red).setDescription(tr(ctx, 'errors:searchFailed')),
@@ -66,6 +66,7 @@ export async function runPlayRequest(
         });
         return;
     }
+    const res = result.response;
 
     if (res.loadType === LoadType.ERROR) {
         const exception = res.data as {
@@ -117,108 +118,79 @@ export async function runPlayRequest(
     if (!player) player = await client.queue.create(guild, vc, ctx.channel);
     if (player.dashboardMode) player.dashboardMode = false;
 
-    switch (res.loadType) {
-        case LoadType.TRACK: {
-            const track = player.buildTrack(res.data, author);
-            const rejected = checkTrack(player, track, author.id, limits, [], ctx.locale);
-            if (rejected) {
-                await ctx.sendMessage({
-                    embeds: [embed.setColor(client.color.red).setDescription(rejected)],
-                });
-                return;
-            }
-            if (mode === 'next') player.enqueueNext(track);
-            else player.enqueue(track);
-            await player.isPlaying();
+    const rawTracks = tracksFromResult(res);
+    if (res.loadType !== LoadType.PLAYLIST) {
+        // A track URL and a search both queue one track: the first result.
+        const first = rawTracks[0];
+        if (!first) {
             await ctx.sendMessage({
                 embeds: [
-                    embed.setColor(client.color.main).setDescription(
-                        tr(ctx, 'commands:core.addedTrack', {
-                            title: res.data.info.title,
-                            uri: res.data.info.uri ?? '',
-                            destination,
-                        })
-                    ),
+                    embed.setColor(client.color.red).setDescription(tr(ctx, 'errors:noResults')),
                 ],
             });
             return;
         }
-        case LoadType.PLAYLIST: {
-            const accepted: Song[] = [];
-            let playlistDuration = 0;
-            for (const track of res.data.tracks.slice(0, limits.maxPlaylistTracks || undefined)) {
-                const trackLength = track.info.isStream ? 0 : track.info.length;
-                if (
-                    limits.maxPlaylistLength > 0 &&
-                    playlistDuration + trackLength > limits.maxPlaylistLength * 1000
-                ) {
-                    break;
-                }
-                playlistDuration += trackLength;
-                const pl = player.buildTrack(track, author);
-                const pending = mode === 'next' ? accepted : [];
-                const rejected = checkTrack(player, pl, author.id, limits, pending, ctx.locale);
-                if (rejected) continue;
-                accepted.push(pl);
-                if (mode === 'queue') player.enqueue(pl, false, false);
-            }
-            if (mode === 'next') {
-                // enqueueNext unshifts; reverse the batch so the playlist keeps
-                // its original order at the front of the queue.
-                for (let index = accepted.length - 1; index >= 0; index--) {
-                    player.enqueueNext(accepted[index], true, false);
-                }
-            }
-            if (mode === 'queue') player.seedPlaylist(accepted);
-            void player.persist();
-            await player.isPlaying();
+        const track = player.buildTrack(first, author);
+        const rejected = checkTrack(player, track, author.id, limits, [], ctx.locale);
+        if (rejected) {
             await ctx.sendMessage({
-                embeds: [
-                    embed.setColor(client.color.main).setDescription(
-                        tr(ctx, 'commands:core.addedPlaylist', {
-                            count: accepted.length,
-                            destination,
-                        })
-                    ),
-                ],
+                embeds: [embed.setColor(client.color.red).setDescription(rejected)],
             });
             return;
         }
-        case LoadType.SEARCH: {
-            const first = res.data[0];
-            if (!first) {
-                await ctx.sendMessage({
-                    embeds: [
-                        embed
-                            .setColor(client.color.red)
-                            .setDescription(tr(ctx, 'errors:noResults')),
-                    ],
-                });
-                return;
-            }
-            const track = player.buildTrack(first, author);
-            const rejected = checkTrack(player, track, author.id, limits, [], ctx.locale);
-            if (rejected) {
-                await ctx.sendMessage({
-                    embeds: [embed.setColor(client.color.red).setDescription(rejected)],
-                });
-                return;
-            }
-            if (mode === 'next') player.enqueueNext(track);
-            else player.enqueue(track);
-            await player.isPlaying();
-            await ctx.sendMessage({
-                embeds: [
-                    embed.setColor(client.color.main).setDescription(
-                        tr(ctx, 'commands:core.addedTrack', {
-                            title: first.info.title,
-                            uri: first.info.uri ?? '',
-                            destination,
-                        })
-                    ),
-                ],
-            });
-            return;
+        if (mode === 'next') player.enqueueNext(track);
+        else player.enqueue(track);
+        await player.isPlaying();
+        await ctx.sendMessage({
+            embeds: [
+                embed.setColor(client.color.main).setDescription(
+                    tr(ctx, 'commands:core.addedTrack', {
+                        title: first.info.title,
+                        uri: first.info.uri ?? '',
+                        destination,
+                    })
+                ),
+            ],
+        });
+        return;
+    }
+
+    const accepted: Song[] = [];
+    let playlistDuration = 0;
+    for (const track of rawTracks.slice(0, limits.maxPlaylistTracks || undefined)) {
+        const trackLength = track.info.isStream ? 0 : track.info.length;
+        if (
+            limits.maxPlaylistLength > 0 &&
+            playlistDuration + trackLength > limits.maxPlaylistLength * 1000
+        ) {
+            break;
+        }
+        playlistDuration += trackLength;
+        const pl = player.buildTrack(track, author);
+        const pending = mode === 'next' ? accepted : [];
+        const rejected = checkTrack(player, pl, author.id, limits, pending, ctx.locale);
+        if (rejected) continue;
+        accepted.push(pl);
+        if (mode === 'queue') player.enqueue(pl, false, false);
+    }
+    if (mode === 'next') {
+        // enqueueNext unshifts; reverse the batch so the playlist keeps
+        // its original order at the front of the queue.
+        for (let index = accepted.length - 1; index >= 0; index--) {
+            player.enqueueNext(accepted[index], true, false);
         }
     }
+    if (mode === 'queue') player.seedPlaylist(accepted);
+    void player.persist();
+    await player.isPlaying();
+    await ctx.sendMessage({
+        embeds: [
+            embed.setColor(client.color.main).setDescription(
+                tr(ctx, 'commands:core.addedPlaylist', {
+                    count: accepted.length,
+                    destination,
+                })
+            ),
+        ],
+    });
 }

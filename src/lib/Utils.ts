@@ -7,10 +7,11 @@ import {
     type Message,
     type MessageComponentInteraction,
 } from 'discord.js';
-import { type LavalinkResponse, LoadType, type Track } from 'shoukaku';
+import { type LavalinkResponse, type Track } from 'shoukaku';
 
 import config from '../config.js';
 import type { BootstrapClient, Context } from '../core/index.js';
+import { tracksFromResult } from './TrackSearch.js';
 
 type PagerAction = 'fast' | 'back' | 'stop' | 'next' | 'last';
 
@@ -72,16 +73,7 @@ export class Utils {
     /** First playable track from any Lavalink load response. */
     public static firstTrack(response: LavalinkResponse | null): Track | null {
         if (!response) return null;
-        switch (response.loadType) {
-            case LoadType.TRACK:
-                return response.data;
-            case LoadType.SEARCH:
-                return response.data[0] ?? null;
-            case LoadType.PLAYLIST:
-                return response.data.tracks[0] ?? null;
-            default:
-                return null;
-        }
+        return tracksFromResult(response)[0] ?? null;
     }
 
     /** Compact clock: 9s, 1m 5s, 1h 2m, 1d 1h. */

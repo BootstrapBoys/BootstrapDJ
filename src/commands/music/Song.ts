@@ -3,7 +3,7 @@ import { Track } from 'shoukaku';
 
 import { defineMusicCommand } from '../../lib/musicCommand.js';
 import { tr } from '../../lib/i18nContext.js';
-import { resolveSearchEngine } from '../../lib/SearchEngine.js';
+import { searchTracks } from '../../lib/TrackSearch.js';
 
 export default defineMusicCommand({
     name: 'song',
@@ -30,19 +30,22 @@ export default defineMusicCommand({
         const query = args.join(' ').trim();
         let track: Track | null = player?.current ?? null;
         if (query) {
-            if (!client.queue.hasNode) {
+            const result = await searchTracks(client, ctx, query);
+            if (!result.ok) {
                 return await ctx.sendMessage({
                     embeds: [
                         client
                             .embed()
                             .setColor(client.color.red)
-                            .setDescription(tr(ctx, 'longtail:music.songNoNode')),
+                            .setDescription(
+                                result.reason === 'noNode'
+                                    ? tr(ctx, 'longtail:music.songNoNode')
+                                    : tr(ctx, 'longtail:music.songNoResults', { query })
+                            ),
                     ],
                 });
             }
-            track = client.utils.firstTrack(
-                await client.queue.search(query, await resolveSearchEngine(client, ctx))
-            );
+            track = client.utils.firstTrack(result.response);
         }
         if (!track) {
             return await ctx.sendMessage({

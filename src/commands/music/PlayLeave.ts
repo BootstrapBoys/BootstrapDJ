@@ -1,10 +1,9 @@
 import { ApplicationCommandOptionType } from 'discord.js';
-import { LoadType } from 'shoukaku';
 
 import { defineMusicCommand } from '../../lib/musicCommand.js';
 import { tr } from '../../lib/i18nContext.js';
 import { checkTrack, getPlayLimits } from '../../lib/PlayLimits.js';
-import { resolveSearchEngine } from '../../lib/SearchEngine.js';
+import { searchTracks, tracksFromResult } from '../../lib/TrackSearch.js';
 
 export default defineMusicCommand({
     name: 'playleave',
@@ -42,27 +41,23 @@ export default defineMusicCommand({
                 ],
             });
         }
-        const res = await client.queue.search(query, await resolveSearchEngine(client, ctx));
-        if (!res) {
+        const result = await searchTracks(client, ctx, query);
+        if (!result.ok) {
             return await ctx.sendMessage({
                 embeds: [
                     client
                         .embed()
                         .setColor(client.color.red)
                         .setDescription(
-                            tr(ctx, client.queue.hasNode ? 'errors:searchFailed' : 'errors:noNode')
+                            tr(
+                                ctx,
+                                result.reason === 'noNode' ? 'errors:noNode' : 'errors:searchFailed'
+                            )
                         ),
                 ],
             });
         }
-        const tracks =
-            res.loadType === LoadType.PLAYLIST
-                ? res.data.tracks
-                : res.loadType === LoadType.TRACK
-                  ? [res.data]
-                  : res.loadType === LoadType.SEARCH
-                    ? res.data.slice(0, 50)
-                    : [];
+        const tracks = tracksFromResult(result.response, { searchLimit: 50 });
         if (!tracks.length) {
             return await ctx.sendMessage({
                 embeds: [
