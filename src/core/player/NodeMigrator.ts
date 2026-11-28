@@ -5,28 +5,50 @@ import type Dispatcher from '../Dispatcher.js';
 import type { BootstrapClient } from '../index.js';
 import type { PlaybackLoggerPort } from './PlaybackEngine.js';
 
+/**
+ * Playback fields that survive a player rebuild on another Lavalink node. This
+ * list is the single declaration of that state: the snapshot copies exactly
+ * these keys and the restore writes every key it does not handle itself back in
+ * bulk, so a new resumable field costs one line here instead of an edit to a
+ * mirror interface, the snapshot and the restore.
+ */
+const RESUMABLE_KEYS = [
+    'current',
+    'queue',
+    'history',
+    'previous',
+    'loop',
+    'autoplay',
+    'seed',
+    'seeds',
+    'filters',
+    'filterValues',
+    'leaveOnEnd',
+    'pauseWhenEmpty',
+    'dashboardMode',
+    'dashboardVoiceChannelId',
+    'paused247',
+    'skipRecentRecording',
+    'pendingDefaultShuffle',
+    'volume',
+    'paused',
+] as const;
+
+type ResumableKey = (typeof RESUMABLE_KEYS)[number];
+
 /** Playback state that survives a player rebuild on another Lavalink node. */
-export interface ResumableState {
-    current: Dispatcher['current'];
-    queue: Dispatcher['queue'];
-    history: Dispatcher['history'];
-    previous: Dispatcher['previous'];
-    loop: Dispatcher['loop'];
-    autoplay: boolean;
-    seed: Dispatcher['seed'];
-    seeds: Dispatcher['seeds'];
-    filters: Dispatcher['filters'];
-    filterValues: Dispatcher['filterValues'];
-    leaveOnEnd: boolean;
-    pauseWhenEmpty: boolean;
-    dashboardMode: boolean;
-    dashboardVoiceChannelId: string | null;
-    paused247: boolean;
-    skipRecentRecording: boolean;
-    pendingDefaultShuffle: boolean;
-    volume: number;
-    position: number;
-    paused: boolean;
+export type ResumableState = Pick<Dispatcher, ResumableKey> & { position: number };
+
+/**
+ * Detach the containers the old dispatcher clears during teardown; tracks and
+ * scalars are carried by reference.
+ */
+function carriedValue<K extends ResumableKey>(key: K, value: Dispatcher[K]): Dispatcher[K] {
+    if (Array.isArray(value)) return value.slice() as Dispatcher[K];
+    if (key === 'filterValues') {
+        return { ...(value as Dispatcher['filterValues']) } as Dispatcher[K];
+    }
+    return value;
 }
 
 export type SpawnDispatcher = (
@@ -53,30 +75,14 @@ export class NodeMigrator {
     ) {}
 
     public snapshot(dispatcher: Dispatcher): ResumableState {
-        return {
-            current: dispatcher.current,
-            queue: dispatcher.queue.slice(),
-            history: dispatcher.history.slice(),
-            previous: dispatcher.previous ?? null,
-            loop: dispatcher.loop,
-            autoplay: dispatcher.autoplay,
-            seed: dispatcher.seed,
-            seeds: dispatcher.seeds.slice(),
-            filters: [...(dispatcher.filters ?? [])],
-            filterValues: Object.assign({}, dispatcher.filterValues),
-            leaveOnEnd: dispatcher.leaveOnEnd ?? false,
-            pauseWhenEmpty: dispatcher.pauseWhenEmpty ?? false,
-            dashboardMode: dispatcher.dashboardMode ?? false,
-            dashboardVoiceChannelId: dispatcher.dashboardVoiceChannelId ?? null,
-            paused247: dispatcher.paused247 ?? false,
-            skipRecentRecording: dispatcher.skipRecentRecording ?? false,
-            pendingDefaultShuffle: dispatcher.pendingDefaultShuffle ?? false,
-            volume: dispatcher.volume,
-            position:
-                dispatcher.resumePosition ??
-                (Number.isFinite(dispatcher.player.position) ? dispatcher.player.position : 0),
-            paused: dispatcher.paused,
-        };
+        const state = {} as ResumableState;
+        for (const key of RESUMABLE_KEYS) {
+            Object.assign(state, { [key]: carriedValue(key, dispatcher[key]) });
+        }
+        state.position =
+            dispatcher.resumePosition ??
+            (Number.isFinite(dispatcher.player.position) ? dispatcher.player.position : 0);
+        return state;
     }
 
     public async rebuild(
@@ -123,42 +129,31 @@ export class NodeMigrator {
         let rebuilt: Dispatcher | null = null;
         try {
             rebuilt = await this.spawn(guild, voice, channel, node);
+            // `current` heads the new queue, `paused` is restored only after
+            // the resume proves it took, and `volume` goes through the player.
+            const { current, queue, volume, paused, position, ...carried } = state;
+            Object.assign(rebuilt, carried);
             rebuilt.current = null;
-            rebuilt.queue = state.current ? [state.current, ...state.queue] : state.queue;
-            rebuilt.history = state.history;
-            rebuilt.previous = state.previous;
-            rebuilt.loop = state.loop;
-            rebuilt.autoplay = state.autoplay;
-            rebuilt.seed = state.seed;
-            rebuilt.seeds = state.seeds;
-            rebuilt.filters = state.filters;
-            rebuilt.filterValues = state.filterValues;
-            rebuilt.leaveOnEnd = state.leaveOnEnd;
-            rebuilt.pauseWhenEmpty = state.pauseWhenEmpty;
-            rebuilt.dashboardMode = state.dashboardMode;
-            rebuilt.dashboardVoiceChannelId = state.dashboardVoiceChannelId;
-            rebuilt.paused247 = state.paused247;
-            rebuilt.skipRecentRecording = state.skipRecentRecording;
-            rebuilt.pendingDefaultShuffle = state.pendingDefaultShuffle;
+            rebuilt.queue = current ? [current, ...queue] : queue;
             // Awaited so the default volume applied by the spawn cannot land
             // after the migrated volume and silently overwrite it.
-            await rebuilt.player.setGlobalVolume(state.volume).catch(error => {
+            await rebuilt.player.setGlobalVolume(volume).catch(error => {
                 this.logger.warn(`[queue] could not restore volume on ${node.name}: ${error}`);
             });
             this.client.shoukaku.emitPlayerEvent('playerCreate', rebuilt.player);
 
             let resumedAt = 0;
-            if (state.current) {
+            if (current) {
                 await rebuilt.play();
-                if (state.position > 1000 && rebuilt.player.track) {
+                if (position > 1000 && rebuilt.player.track) {
                     try {
-                        await rebuilt.player.seekTo(state.position);
-                        resumedAt = state.position;
+                        await rebuilt.player.seekTo(position);
+                        resumedAt = position;
                     } catch (error) {
-                        this.logger.warn(`[queue] seek to ${state.position}ms failed: ${error}`);
+                        this.logger.warn(`[queue] seek to ${position}ms failed: ${error}`);
                     }
                 }
-                if (state.paused) {
+                if (paused) {
                     try {
                         await rebuilt.player.setPaused(true);
                         rebuilt.paused = true;
@@ -169,7 +164,7 @@ export class NodeMigrator {
                 rebuilt.resumePosition = null;
             }
             this.logger.info(
-                `[queue] moved ${guild.id} to "${node.name}" (${state.queue.length} queued${
+                `[queue] moved ${guild.id} to "${node.name}" (${queue.length} queued${
                     resumedAt ? `, resumed at ${Math.round(resumedAt / 1000)}s` : ''
                 })`
             );
