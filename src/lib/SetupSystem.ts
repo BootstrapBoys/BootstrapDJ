@@ -18,6 +18,7 @@ import { BootstrapClient, Dispatcher } from '../core/index.js';
 import { getButtons } from './Buttons.js';
 import { blacklistText, getSongBlacklistEntry } from './SongBlacklist.js';
 import { checkTrack, getPlayLimits } from './PlayLimits.js';
+import { deleteAfterSeconds } from './ResponseMode.js';
 import { translate } from './i18n.js';
 
 const LIVE_BADGE_PATH = '/root/EarlTheEar/assets/live.png';
@@ -482,7 +483,11 @@ export function startSetupJanitor(client: BootstrapClient, guildId: string): voi
 
             const messages = await channel.messages.fetch({ limit: 50 });
             const player = client.queue.get(guildId);
-            const graceMs = Math.max(5000, (client.config.deleteAfter || 0) * 1000);
+            // The guild setting owns message lifetime; `0` means never
+            // auto-delete, so it must not fall back to the global default.
+            const settings = await client.db.getGuildSettings(guildId).catch(() => ({}));
+            const configured = deleteAfterSeconds(settings) ?? client.config.deleteAfter ?? 0;
+            const graceMs = Math.max(5000, configured * 1000);
             const stale = messages.filter(
                 message =>
                     message.id !== setup.messageId &&
