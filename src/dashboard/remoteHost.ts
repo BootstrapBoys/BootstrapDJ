@@ -258,13 +258,15 @@ export class RemoteDashboardHost implements DashboardHost {
     public async addPlaylistTracks(
         userId: string,
         name: string,
-        query: string
+        query: string,
+        guildId?: string
     ): Promise<PlaylistAddResult> {
         return await this.request<PlaylistAddResult>('POST', '/internal/playlists/tracks', {
             action: 'add',
             userId,
             name,
             query,
+            guildId: guildId ?? '',
         });
     }
 

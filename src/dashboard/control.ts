@@ -328,7 +328,17 @@ async function handleControl(
         }
         const action = stringValue(body.action);
         if (action === 'add') {
-            json(res, 200, await addPlaylistTracks(client, userId, name, stringValue(body.query)));
+            json(
+                res,
+                200,
+                await addPlaylistTracks(
+                    client,
+                    userId,
+                    name,
+                    stringValue(body.query),
+                    stringValue(body.guildId)
+                )
+            );
             return;
         }
         if (action === 'remove') {

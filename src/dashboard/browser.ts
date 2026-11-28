@@ -1737,6 +1737,7 @@ export const BROWSER_SCRIPT = String.raw`
                     action: 'add',
                     name,
                     query: value,
+                    guildId: state.guildId || '',
                 });
                 const added = result.added || 0;
                 const skipped = result.skipped || 0;

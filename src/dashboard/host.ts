@@ -99,7 +99,12 @@ export interface DashboardHost {
     createPlaylist(userId: string, name: string): Promise<PlaylistMutationResult>;
     renamePlaylist(userId: string, name: string, newName: string): Promise<PlaylistMutationResult>;
     deletePlaylist(userId: string, name: string): Promise<PlaylistMutationResult>;
-    addPlaylistTracks(userId: string, name: string, query: string): Promise<PlaylistAddResult>;
+    addPlaylistTracks(
+        userId: string,
+        name: string,
+        query: string,
+        guildId?: string
+    ): Promise<PlaylistAddResult>;
     removePlaylistTrack(userId: string, name: string, key: string): Promise<PlaylistMutationResult>;
     removePlaylistTrackAt(
         userId: string,

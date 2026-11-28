@@ -673,7 +673,12 @@ export async function route(
         const action = bodyText(body.action);
         let result;
         if (action === 'add') {
-            result = await host.addPlaylistTracks(userId, name, bodyText(body.query));
+            result = await host.addPlaylistTracks(
+                userId,
+                name,
+                bodyText(body.query),
+                bodyText(body.guildId)
+            );
         } else if (action === 'remove') {
             result = await host.removePlaylistTrack(userId, name, bodyText(body.key));
         } else if (action === 'removeAt') {

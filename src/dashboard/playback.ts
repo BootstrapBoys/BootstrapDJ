@@ -9,6 +9,7 @@ import { LoadType, type Track } from 'shoukaku';
 import type { BootstrapClient, Dispatcher, Song } from '../core/index.js';
 import { resolveDashboardVoiceChannelId } from '../lib/DashboardVoice.js';
 import { checkTrack, getPlayLimits } from '../lib/PlayLimits.js';
+import { resolveGuildSearchEngine } from '../lib/SearchEngine.js';
 import { blacklistText, getSongBlacklistEntry } from '../lib/SongBlacklist.js';
 import { scheduleDashboardCleanupFromSettings } from './cleanup.js';
 import type { QueueAddResult } from './host.js';
@@ -136,7 +137,8 @@ export async function addDashboardSong(
     const requester = await client.users.fetch(userId).catch(() => client.user);
     if (!requester) return { ok: false, status: 500, error: 'Could not resolve the requester.' };
 
-    const result = await client.queue.search(query, client.config.searchEngine);
+    const searchEngine = await resolveGuildSearchEngine(client, guildId);
+    const result = await client.queue.search(query, searchEngine);
     if (!result) return { ok: false, status: 503, error: 'Lavalink is not available right now.' };
     if (result.loadType === LoadType.ERROR) {
         const detail = (result.data as { cause?: string; message?: string }).cause ?? 'load error';

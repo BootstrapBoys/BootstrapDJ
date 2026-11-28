@@ -75,7 +75,8 @@ export function createLocalDashboardHost(client: BootstrapClient): DashboardHost
         createPlaylist: (userId, name) => createPlaylist(client, userId, name),
         renamePlaylist: (userId, name, newName) => renamePlaylist(client, userId, name, newName),
         deletePlaylist: (userId, name) => deletePlaylist(client, userId, name),
-        addPlaylistTracks: (userId, name, query) => addPlaylistTracks(client, userId, name, query),
+        addPlaylistTracks: (userId, name, query, guildId) =>
+            addPlaylistTracks(client, userId, name, query, guildId),
         removePlaylistTrack: (userId, name, key) => removePlaylistTrack(client, userId, name, key),
         removePlaylistTrackAt: (userId, name, index) =>
             removePlaylistTrackAt(client, userId, name, index),

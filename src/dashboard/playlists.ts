@@ -4,6 +4,7 @@ import { LoadType } from 'shoukaku';
 import type { BootstrapClient, Song } from '../core/index.js';
 import { trackKey } from '../core/player/TrackIdentity.js';
 import { getPlayLimits, queueHasRoom } from '../lib/PlayLimits.js';
+import { resolveGuildSearchEngine } from '../lib/SearchEngine.js';
 import { blacklistText, getSongBlacklistEntry } from '../lib/SongBlacklist.js';
 import { scheduleDashboardCleanupFromSettings } from './cleanup.js';
 import { ensureDashboardPlayer } from './playback.js';
@@ -155,7 +156,8 @@ export async function addPlaylistTracks(
     client: BootstrapClient,
     userId: string,
     rawName: string,
-    rawQuery: string
+    rawQuery: string,
+    guildId: string = ''
 ): Promise<PlaylistAddResult> {
     const name = normalizeName(rawName);
     const query = rawQuery.trim();
@@ -166,9 +168,10 @@ export async function addPlaylistTracks(
         return { ok: false, status: 404, error: 'That playlist does not exist.' };
     }
 
+    const searchEngine = await resolveGuildSearchEngine(client, guildId);
     let result;
     try {
-        result = await client.queue.search(query, client.config.searchEngine);
+        result = await client.queue.search(query, searchEngine);
     } catch {
         return { ok: false, status: 503, error: 'Lavalink is not available right now.' };
     }
