@@ -5,7 +5,7 @@ Date: 2026-11-27. Baseline: branch `dev` at 59879b81, working tree clean,
 Method: read-only structural audit over seven subsystems (four buckets: hidden link, needless link,
 surplus, special case), one subagent each, every finding citing `path:line` and a cost. Findings are
 the audit's self-report; the four marked VERIFIED were re-read during consolidation.
-Nothing in this log was applied when it was written. Five items are now on `main` — see
+Nothing in this log was applied when it was written. Twelve items are now on `main` — see
 *Fixed on main* below; the rest is unapplied.
 
 ## Fixed on main
@@ -17,10 +17,41 @@ Nothing in this log was applied when it was written. Five items are now on `main
 | `stop()` clears `paused`, `pauseWhenEmpty`, `paused247` | ef5fafe7 |
 | Documented `key:value` prefix flags parsed via one `parseFlagArgs` (`/sort`, `/autoplayconfig`) | 45cfe2de |
 | `settings autoplayreset` clears the override instead of printing status | 4633dbc4 |
+| `Context.defer()` defaults to the context's own ephemerality | 8dfe7a4d |
+| `GuildDelete` clears the setup and 24/7 rows so a re-invite starts clean | 8f8027d2 |
+| `TrackStart` records history and presence before the request-channel guard | eb29e648 |
+| Setup janitor honours the guild `deleteafter` (including `0`) | 4b2ef87b |
+| Dashboard rotation applies 0.2 Hz like `/rotation` | eb4370dd |
+| Leaderboard keeps game rows when the queue has no attributed requesters | 2bdd00a0 |
+| `/api/state` keeps schema defaults for read-only viewers | 3dbff10c |
 
-Gate on the fix branch: `tsc --noEmit`, `oxlint --deny-warnings`, `prettier --check`, `npm run build`
-and the full `node --test` suite (498 pass). The four new prefix/sort/autoplay tests fail against the
-pre-fix code. Nothing was deployed to production and the bot was not restarted.
+## Verification
+
+Every finding was re-checked against the source on 2026-11-28 (seven read-only verifiers, one per
+fragment; 83 claims accepted). Six claims were wrong and are retracted here:
+
+1. `core/Dispatcher.ts:701-713` — `seedFrom` is not the only unpersisted mutation and there is no
+   10 s loss window: its only caller immediately calls `setAutoplay(true)` (`Autoplay.ts:80`), which
+   persists at `Dispatcher.ts:763`, and `queueAutoplay` is also an unpersisted splice.
+2. `commands/music/PlaySelect.ts:60-61` — `/join` cannot select a different node: it passes the same
+   `nodeResolver` that `Queue.node` computes, and `Queue.create` collapses both with
+   `givenNode ?? this.node`. Two policies, not three.
+3. `commands/manage/247.ts:68-73` — not the only call site passing a node; `Join.ts:36-41` does too.
+4. `commands/filters/Pitch.ts:29` — the commands do not each send all three fields: `Speed` sends
+   `{speed}`, `Rate` sends `pitch=rate`, `Nightcore` sends `1.165/1.125/1.05`. The shared-object
+   and stale-label cost is real; the mechanism description was not.
+5. `commands/tools/Utility.ts:118` — the count cannot diverge: `CommandManager` overwrites the
+   category with the directory name, so no command is ever `dev`.
+6. `commands/tools/Guess.ts:65/:84` — `recordGameSession` writes `statsDaily.gameSessions`, not the
+   game-score table `Leaderboard` reads; only `incrementGameScore` affects wins/plays.
+
+Three items were also duplicated across fragments (`music` search-outage ×2, `dashboard` read-only
+settings ×2), so the 66-item count is approximate: 44 fix groups plus 22 bugs, verified at bullet
+level.
+
+Deploy: `main` 3dbff10c was built and `DJBoot` + `dashboard` restarted on the bot host at 09:26 EDT;
+the boot log shows `Bootstrap DJ#8001 is ready!`, `Lavalink node "Bootstrap Node" is ready!` and
+`Successfully loaded slash commands in 1 guild(s)!`. Rollback commit is 59879b8 if needed.
 
 Scope: `src/core`, `src/commands/{music,manage,tools,filters,owner}`, `src/dashboard`, `src/lib`,
 `src/events`, `src/data`, `src/plugin`, `src/index.ts`, `src/ShardClient.ts`, `src/types.ts`.
