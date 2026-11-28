@@ -628,6 +628,7 @@
             "cleared": "{{count}} mappage {{scope}} supprimé.",
             "clearedPlural": "{{count}} mappages {{scope}} supprimés.",
             "invalidTrigger": "Les déclencheurs doivent comporter 1 à 32 lettres, chiffres, `_` ou `-`.",
+            "triggerIsCommand": "`{{trigger}}` est déjà une commande ou un alias ; un mappage ne peut pas le remplacer.",
             "removed": "Mappage `{{trigger}}` supprimé.",
             "notFound": "Aucun mappage `{{trigger}}` n'existe.",
             "expansionRequired": "Indiquez l'expansion de la commande.",

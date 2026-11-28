@@ -628,6 +628,7 @@
             "cleared": "Menghapus {{count}} pemetaan {{scope}}.",
             "clearedPlural": "Menghapus {{count}} pemetaan {{scope}}.",
             "invalidTrigger": "Pemicu harus 1–32 huruf, angka, `_`, atau `-`.",
+            "triggerIsCommand": "`{{trigger}}` sudah berupa perintah atau alias; pemetaan tidak dapat menutupinya.",
             "removed": "Pemetaan `{{trigger}}` dihapus.",
             "notFound": "Tidak ada pemetaan `{{trigger}}`.",
             "expansionRequired": "Berikan ekspansi perintah.",

@@ -628,6 +628,7 @@
             "cleared": "已清除 {{count}} 个{{scope}}映射。",
             "clearedPlural": "已清除 {{count}} 个{{scope}}映射。",
             "invalidTrigger": "触发词只能包含 1–32 个字母、数字、`_` 或 `-`。",
+            "triggerIsCommand": "`{{trigger}}` 已是命令或别名，映射不能覆盖它。",
             "removed": "已移除映射 `{{trigger}}`。",
             "notFound": "映射 `{{trigger}}` 不存在。",
             "expansionRequired": "请提供命令展开内容。",

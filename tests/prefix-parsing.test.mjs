@@ -163,6 +163,7 @@ test('mappings add keeps a multi-word expansion and parses a trailing scope', as
     const client = {
         ...embedClient(),
         commands: new Map([['play', {}]]),
+        aliases: new Map(),
         db: {
             setCommandMapping: async (_guildId, scope, userId, trigger, expansion) => {
                 saved = { scope, userId, trigger, expansion };
@@ -180,6 +181,30 @@ test('mappings add keeps a multi-word expansion and parses a trailing scope', as
         trigger: 'rickroll',
         expansion: 'play never gonna',
     });
+});
+
+test('mappings add refuses a trigger that is already a command or alias', async () => {
+    let saved = null;
+    const client = {
+        ...embedClient(),
+        commands: new Map([
+            ['play', {}],
+            ['settings', {}],
+        ]),
+        aliases: new Map([['np', 'nowplaying']]),
+        db: {
+            setCommandMapping: async () => {
+                saved = true;
+            },
+        },
+    };
+
+    for (const trigger of ['settings', 'np', 'SETTINGS']) {
+        const ctx = prefixCtx(['add', trigger, 'play']);
+        await new Mappings(fakeClient).run(client, ctx);
+    }
+
+    assert.equal(saved, null);
 });
 
 test('playlist remove reads the index directly after the name', async () => {

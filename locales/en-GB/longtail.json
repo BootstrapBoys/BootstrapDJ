@@ -628,6 +628,7 @@
             "cleared": "Cleared {{count}} {{scope}} mapping.",
             "clearedPlural": "Cleared {{count}} {{scope}} mappings.",
             "invalidTrigger": "Triggers must be 1–32 letters, numbers, `_` or `-`.",
+            "triggerIsCommand": "`{{trigger}}` is already a command or alias; mappings cannot shadow it.",
             "removed": "Removed mapping `{{trigger}}`.",
             "notFound": "No mapping `{{trigger}}` exists.",
             "expansionRequired": "Provide the command expansion.",

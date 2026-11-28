@@ -628,6 +628,7 @@
             "cleared": "{{count}} Zuordnung im Bereich {{scope}} gelöscht.",
             "clearedPlural": "{{count}} Zuordnungen im Bereich {{scope}} gelöscht.",
             "invalidTrigger": "Auslöser dürfen 1–32 Buchstaben, Zahlen, `_` oder `-` enthalten.",
+            "triggerIsCommand": "`{{trigger}}` ist bereits ein Befehl oder Alias; Zuordnungen dürfen ihn nicht überschreiben.",
             "removed": "Zuordnung `{{trigger}}` entfernt.",
             "notFound": "Es existiert keine Zuordnung `{{trigger}}`.",
             "expansionRequired": "Gib die Befehlserweiterung an.",

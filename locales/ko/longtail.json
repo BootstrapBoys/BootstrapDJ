@@ -628,6 +628,7 @@
             "cleared": "매핑 {{count}}개를 초기화했습니다 ({{scope}})",
             "clearedPlural": "매핑 {{count}}개를 초기화했습니다 ({{scope}})",
             "invalidTrigger": "트리거는 1–32자의 문자, 숫자, `_` 또는 `-`여야 합니다.",
+            "triggerIsCommand": "`{{trigger}}`은(는) 이미 명령어 또는 별칭이므로 매핑으로 덮어쓸 수 없습니다.",
             "removed": "매핑 `{{trigger}}`을(를) 제거했습니다.",
             "notFound": "`{{trigger}}` 매핑이 없습니다.",
             "expansionRequired": "명령 확장을 입력해 주세요.",

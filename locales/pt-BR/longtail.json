@@ -628,6 +628,7 @@
             "cleared": "Removeu {{count}} mapeamento de {{scope}}.",
             "clearedPlural": "Removeu {{count}} mapeamentos de {{scope}}.",
             "invalidTrigger": "Os gatilhos devem ter de 1 a 32 letras, números, `_` ou `-`.",
+            "triggerIsCommand": "`{{trigger}}` já é um comando ou apelido; mapeamentos não podem substituí-lo.",
             "removed": "Removeu o mapeamento `{{trigger}}`.",
             "notFound": "Nenhum mapeamento `{{trigger}}` existe.",
             "expansionRequired": "Informe a expansão do comando.",

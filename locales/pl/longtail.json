@@ -628,6 +628,7 @@
             "cleared": "Wyczyszczono {{count}} mapowanie w zakresie {{scope}}.",
             "clearedPlural": "Wyczyszczono {{count}} mapowań w zakresie {{scope}}.",
             "invalidTrigger": "Wyzwalacze mogą mieć od 1 do 32 liter, cyfr, `_` lub `-`.",
+            "triggerIsCommand": "`{{trigger}}` jest już komendą lub aliasem; mapowania nie mogą go przesłaniać.",
             "removed": "Usunięto mapowanie `{{trigger}}`.",
             "notFound": "Mapowanie `{{trigger}}` nie istnieje.",
             "expansionRequired": "Podaj rozwinięcie komendy.",

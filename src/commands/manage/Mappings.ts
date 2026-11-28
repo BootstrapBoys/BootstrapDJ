@@ -210,6 +210,16 @@ export default class Mappings extends Command {
                 true
             );
         }
+        // Prefix resolution expands mappings before it looks a command up, so a
+        // trigger that names a command or alias would shadow it for the guild.
+        if (client.commands.has(trigger) || client.aliases.has(trigger)) {
+            return await this.reply(
+                client,
+                ctx,
+                this.copy(ctx, 'triggerIsCommand', { trigger }),
+                true
+            );
+        }
 
         await client.db.setCommandMapping(guild.id, scope, userId, trigger, expansion);
         return await ctx.sendMessage({

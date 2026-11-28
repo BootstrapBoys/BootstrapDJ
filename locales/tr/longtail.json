@@ -628,6 +628,7 @@
             "cleared": "{{count}} {{scope}} eşlemesi temizlendi.",
             "clearedPlural": "{{count}} {{scope}} eşlemesi temizlendi.",
             "invalidTrigger": "Tetikleyiciler 1–32 harf, sayı, `_` veya `-` olmalıdır.",
+            "triggerIsCommand": "`{{trigger}}` zaten bir komut veya takma ad; eşlemeler onu gölgeleyemez.",
             "removed": "`{{trigger}}` eşlemesi kaldırıldı.",
             "notFound": "`{{trigger}}` eşlemesi yok.",
             "expansionRequired": "Komut genişletmesini girin.",

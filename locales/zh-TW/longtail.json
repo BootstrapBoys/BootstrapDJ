@@ -628,6 +628,7 @@
             "cleared": "已清除 {{count}} 個 {{scope}} 對應。",
             "clearedPlural": "已清除 {{count}} 個 {{scope}} 對應。",
             "invalidTrigger": "觸發詞長度必須為 1–32 個字母、數字、`_` 或 `-`。",
+            "triggerIsCommand": "`{{trigger}}` 已是指令或別名，對應不能覆蓋它。",
             "removed": "已移除對應 `{{trigger}}`。",
             "notFound": "沒有 `{{trigger}}` 這個對應。",
             "expansionRequired": "請提供指令展開內容。",

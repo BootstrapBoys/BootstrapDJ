@@ -628,6 +628,7 @@
             "cleared": "Se ha borrado {{count}} asignación de {{scope}}.",
             "clearedPlural": "Se han borrado {{count}} asignaciones de {{scope}}.",
             "invalidTrigger": "Los desencadenantes deben tener entre 1 y 32 letras, números, `_` o `-`.",
+            "triggerIsCommand": "`{{trigger}}` ya es un comando o alias; las asignaciones no pueden sobrescribirlo.",
             "removed": "Asignación `{{trigger}}` eliminada.",
             "notFound": "No existe ninguna asignación `{{trigger}}`.",
             "expansionRequired": "Indica la expansión del comando.",

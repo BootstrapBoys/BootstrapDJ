@@ -628,6 +628,7 @@
             "cleared": "{{count}} koppeling ({{scope}}) gewist.",
             "clearedPlural": "{{count}} koppelingen ({{scope}}) gewist.",
             "invalidTrigger": "Triggers mogen alleen 1–32 letters, cijfers, `_` of `-` bevatten.",
+            "triggerIsCommand": "`{{trigger}}` is al een commando of alias; koppelingen kunnen dit niet overschrijven.",
             "removed": "Koppeling `{{trigger}}` verwijderd.",
             "notFound": "Er bestaat geen koppeling `{{trigger}}`.",
             "expansionRequired": "Geef de uitbreiding van het commando op.",

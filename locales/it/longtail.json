@@ -628,6 +628,7 @@
             "cleared": "Rimossa {{count}} mappatura {{scope}}.",
             "clearedPlural": "Rimosse {{count}} mappature {{scope}}.",
             "invalidTrigger": "I trigger devono avere 1–32 caratteri tra lettere, numeri, `_` o `-`.",
+            "triggerIsCommand": "`{{trigger}}` è già un comando o un alias; le mappature non possono sovrascriverlo.",
             "removed": "Mappatura `{{trigger}}` rimossa.",
             "notFound": "Nessuna mappatura `{{trigger}}` esistente.",
             "expansionRequired": "Fornisci l'espansione del comando.",

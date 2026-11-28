@@ -628,6 +628,7 @@
             "cleared": "{{count}} 件の{{scope}}マッピングをクリアしました。",
             "clearedPlural": "{{count}} 件の{{scope}}マッピングをクリアしました。",
             "invalidTrigger": "トリガーは 1〜32 文字の英数字、`_`、`-` である必要があります。",
+            "triggerIsCommand": "`{{trigger}}` は既にコマンドまたはエイリアスです。マッピングで上書きすることはできません。",
             "removed": "マッピング `{{trigger}}` を削除しました。",
             "notFound": "マッピング `{{trigger}}` は存在しません。",
             "expansionRequired": "コマンドの展開内容を指定してください。",
