@@ -1,5 +1,5 @@
 import type { CollectionShare, Playlist, PrismaClient, Song } from '../generated/prisma/client.js';
-import { trackKey } from './prisma.js';
+import { matchTrackKey, trackKey } from './prisma.js';
 
 /** Playlist, song-row, and collection-share persistence. */
 export class PlaylistStore {
@@ -46,6 +46,11 @@ export class PlaylistStore {
         return true;
     }
 
+    /**
+     * Rows written before `trackKey` existed (or before a track carried a
+     * stable URI/identifier) have no persisted key, so they are compared on
+     * the key a reader computes for them — including the `encoded` fallback.
+     */
     private async legacyDuplicate(
         playlistId: string,
         key: string
@@ -58,7 +63,7 @@ export class PlaylistStore {
             try {
                 const parsed: unknown = JSON.parse(row.track);
                 const entries = Array.isArray(parsed) ? parsed : [parsed];
-                return entries.some(entry => trackKey(entry) === key);
+                return entries.some(entry => matchTrackKey(entry) === key);
             } catch {
                 return false;
             }

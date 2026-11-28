@@ -11,6 +11,20 @@ export function trackKey(track: unknown): string | null {
     return null;
 }
 
+/**
+ * Key a reader computes for a stored track: the core identity rule
+ * (`core/player/TrackIdentity.ts`) falls back to `encoded` when `trackKey`
+ * gives up. Storage deliberately keeps `trackKey`'s `null` because `encoded`
+ * is not stable across re-searches; matching must still use the key the
+ * reader displayed, or a stored row can never be removed.
+ */
+export function matchTrackKey(track: unknown): string | null {
+    const stable = trackKey(track);
+    if (stable) return stable;
+    const encoded = (track as { encoded?: unknown } | null | undefined)?.encoded;
+    return typeof encoded === 'string' && encoded.length > 0 ? encoded : null;
+}
+
 export function createPrismaClient(
     url = process.env.DATABASE_URL || 'file:./prisma/bootstrapdj.db'
 ): PrismaClient {

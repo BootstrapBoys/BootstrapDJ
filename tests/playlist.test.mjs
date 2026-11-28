@@ -153,6 +153,22 @@ test('removeSong finds the stored row by canonical track key', async () => {
     assert.equal(await db.removeSong(user, 'Canonical', 'https://deezer.com/track/11'), false);
 });
 
+test('removeSong matches a null-key row on the encoded key readers display', async () => {
+    await db.createPlaylist(user, 'Encoded Only');
+    // No uri and no identifier+sourceName: the store cannot persist a stable
+    // key, so readers (dashboard, /removesong) key the row by `encoded`.
+    const added = await db.addSong(user, 'Encoded Only', {
+        encoded: 'ENCODED-TOKEN',
+        info: { title: 'Odd', author: 'A', length: 1000 },
+    });
+    assert.equal(added, true);
+    const [row] = await db.getSong(user, 'Encoded Only');
+    assert.equal(row.trackKey, null);
+
+    assert.equal(await db.removeSong(user, 'Encoded Only', 'ENCODED-TOKEN'), true);
+    assert.equal((await db.getSong(user, 'Encoded Only')).length, 0);
+});
+
 test('playlist rows keep insertion order and remove by visible index', async () => {
     await db.createPlaylist(user, 'Ordered');
     await db.addSong(user, 'Ordered', track('First', 'https://deezer.com/track/31'));
