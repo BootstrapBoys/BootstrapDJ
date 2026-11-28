@@ -65,12 +65,7 @@ export default class StayConnected extends Command {
 
         await client.db.set_247(guild.id, textChannel.id, voiceChannel.id);
         if (!client.queue.get(guild.id)) {
-            await client.queue.create(
-                guild,
-                voiceChannel,
-                textChannel,
-                client.shoukaku.options.nodeResolver(client.shoukaku.nodes)
-            );
+            await client.queue.create(guild, voiceChannel, textChannel);
         }
         return await this.reply(client, ctx, this.copy(ctx, 'enabled'), client.color.main);
     }
