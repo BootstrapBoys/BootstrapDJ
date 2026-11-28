@@ -4,6 +4,7 @@ import type { BootstrapClient } from '../core/index.js';
 
 import { formatDuration } from './NodeStatus.js';
 import { DEFAULT_LANGUAGE, translate } from './i18n.js';
+import { DEFAULTS, settingNumber } from './SettingsSchema.js';
 import { parseSongBlacklist, SONGBLACKLIST_KEY } from './SongBlacklist.js';
 
 export type PlayLimits = {
@@ -24,22 +25,21 @@ export async function getPlayLimits(client: BootstrapClient, guildId: string): P
     const settings: Record<string, string> = await client.db
         .getGuildSettings(guildId)
         .catch(() => ({}));
-    const number = (value: string | undefined, fallback: number): number => {
-        // A blank stored value is "unset", not zero. Treating it as zero made
-        // an empty maxqueue row silently unlimited.
-        if (value === undefined || value.trim() === '') return fallback;
-        const parsed = Number(value);
-        return Number.isFinite(parsed) && parsed >= 0 ? parsed : fallback;
-    };
+    // Caps fall back to the same table `/settings` and the dashboard report, so
+    // the advertised and enforced defaults cannot drift apart. The queue cap
+    // reads the client config directly because `DEFAULTS.maxqueue` is derived
+    // from it (tests/playrequest.test.mjs pins the fallback seam).
+    const effective = (key: string): number =>
+        settingNumber(settings[key]) ?? Number(DEFAULTS[key]);
     return {
-        maxTrackLength: number(settings.maxtracklength, 0),
-        minTrackLength: number(settings.mintracklength, 0),
-        maxQueue: number(settings.maxqueue, client.config.maxQueueSize),
-        maxUserTracks: number(settings.maxusertracks, 0),
-        maxUserTracksLength: number(settings.maxusertrackslength, 0),
-        maxUserQueue: number(settings.maxuserqueue, 50),
-        maxPlaylistTracks: number(settings.maxplaylisttracks, 0),
-        maxPlaylistLength: number(settings.maxplaylistlength, 0),
+        maxTrackLength: effective('maxtracklength'),
+        minTrackLength: effective('mintracklength'),
+        maxQueue: settingNumber(settings.maxqueue) ?? client.config.maxQueueSize,
+        maxUserTracks: effective('maxusertracks'),
+        maxUserTracksLength: effective('maxusertrackslength'),
+        maxUserQueue: effective('maxuserqueue'),
+        maxPlaylistTracks: effective('maxplaylisttracks'),
+        maxPlaylistLength: effective('maxplaylistlength'),
         blacklisted: new Set(
             parseSongBlacklist(settings[SONGBLACKLIST_KEY]).map(entry => entry.id)
         ),

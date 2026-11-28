@@ -102,6 +102,20 @@ export const DEFAULTS: Record<string, string> = {
     timeoutconfirmation: '0',
 };
 
+/**
+ * A stored numeric setting, or `null` when it carries no usable value: a blank
+ * row means "unset" (not zero), and anything that is not a finite, non-negative
+ * number is malformed. `0` is a real value wherever a numeric setting accepts
+ * it (`0` is unlimited for the caps and "never" for `deleteafter`), so callers
+ * decide what an unset value falls back to — `DEFAULTS` for the reported and
+ * enforced default, or the global config for a reply lifetime.
+ */
+export function settingNumber(value: string | null | undefined): number | null {
+    if (value === undefined || value === null || value.trim() === '') return null;
+    const parsed = Number(value);
+    return Number.isFinite(parsed) && parsed >= 0 ? parsed : null;
+}
+
 export function isKnownSetting(key: string): key is keyof typeof DEFAULTS {
     return Object.prototype.hasOwnProperty.call(DEFAULTS, key) || AUTOPLAY_FIELDS.has(key);
 }

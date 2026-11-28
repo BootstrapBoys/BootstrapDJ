@@ -1,3 +1,5 @@
+import { settingNumber } from './SettingsSchema.js';
+
 /**
  * Slash replies are private by default, but a guild can opt into public
  * "normal message" replies. Prefix replies are always normal messages, so
@@ -15,8 +17,5 @@ export function shouldReplyEphemeral(
  * "unset"; only a missing or malformed setting falls back to the global config.
  */
 export function deleteAfterSeconds(settings: Record<string, string>): number | null {
-    const raw = settings.deleteafter;
-    if (raw === undefined || raw === null || raw.trim() === '') return null;
-    const parsed = Number(raw);
-    return Number.isFinite(parsed) && parsed >= 0 ? parsed : null;
+    return settingNumber(settings.deleteafter);
 }
