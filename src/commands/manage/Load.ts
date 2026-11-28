@@ -1,9 +1,8 @@
 import { ApplicationCommandOptionType } from 'discord.js';
 
-import { BootstrapClient, Command, Context, Song } from '../../core/index.js';
+import { BootstrapClient, Command, Context } from '../../core/index.js';
 import { tr } from '../../lib/i18nContext.js';
-import { parsePlaylistRow } from '../../lib/PlaylistRows.js';
-import { getPlayLimits, queueHasRoom } from '../../lib/PlayLimits.js';
+import { enqueueStoredPlaylist } from '../../lib/PlaylistQueue.js';
 import { rejectBlacklistedRequester } from '../../lib/SongBlacklist.js';
 
 export default class Load extends Command {
@@ -64,38 +63,20 @@ export default class Load extends Command {
         const rows = await client.db.getSong(author.id, name);
         if (rows.length === 0) return await this.fail(client, ctx, this.copy(ctx, 'empty'));
 
-        let player = client.queue.get(guild.id);
-        if (!player || player.isStale)
-            player = await client.queue.create(guild, ctx.voiceChannel, ctx.channel);
-        const limits = await getPlayLimits(client, guild.id);
-
-        const queued: Song[] = [];
-        let skipped = 0;
-        for (const row of rows) {
-            const entries = parsePlaylistRow(row.track);
-            if (!entries) {
-                skipped += 1;
-                continue;
-            }
-            for (const entry of entries) {
-                if (!queueHasRoom(player, limits)) {
-                    skipped += 1;
-                    continue;
-                }
-                const song = player.buildTrack(entry, author);
-                player.enqueue(song, false, false);
-                queued.push(song);
-            }
-        }
-
-        player.seedPlaylist(queued);
-        await player.isPlaying();
+        const { queued, skipped } = await enqueueStoredPlaylist(
+            client,
+            guild,
+            ctx.voiceChannel,
+            ctx.channel,
+            author,
+            rows
+        );
         return await ctx.sendMessage({
             embeds: [
                 {
                     description: this.copy(ctx, skipped > 0 ? 'loadedSkipped' : 'loaded', {
                         name: playlist.name,
-                        count: queued.length,
+                        count: queued,
                         skipped,
                     }),
                     color: client.color.main,

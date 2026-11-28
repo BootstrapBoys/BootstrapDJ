@@ -6,12 +6,12 @@ import {
 } from 'discord.js';
 import { randomBytes } from 'node:crypto';
 
-import { BootstrapClient, Command, Context, Song } from '../../core/index.js';
+import { BootstrapClient, Command, Context } from '../../core/index.js';
 import { trackKey } from '../../core/player/TrackIdentity.js';
 import { tr } from '../../lib/i18nContext.js';
 import { parsePlaylistRow } from '../../lib/PlaylistRows.js';
 import { buildPlaylistExport, playlistExportFilename } from '../../lib/PlaylistExport.js';
-import { getPlayLimits, queueHasRoom } from '../../lib/PlayLimits.js';
+import { enqueueStoredPlaylist } from '../../lib/PlaylistQueue.js';
 import { rejectBlacklistedRequester } from '../../lib/SongBlacklist.js';
 import { resolveSearchEngine } from '../../lib/SearchEngine.js';
 import { tracksFromResult } from '../../lib/TrackSearch.js';
@@ -593,39 +593,21 @@ export default class Collection extends Command {
         if (rows.length === 0)
             return await this.fail(client, ctx, this.copy(ctx, 'emptyCollection'));
 
-        let player = client.queue.get(guild.id);
-        if (!player || player.isStale)
-            player = await client.queue.create(guild, voice, ctx.channel);
-        const limits = await getPlayLimits(client, guild.id);
-
-        const queued: Song[] = [];
-        let skipped = 0;
-        for (const row of rows) {
-            const entries = parsePlaylistRow(row.track);
-            if (!entries) {
-                skipped += 1;
-                continue;
-            }
-            for (const entry of entries) {
-                if (!queueHasRoom(player, limits)) {
-                    skipped += 1;
-                    continue;
-                }
-                const song = player.buildTrack(entry, author);
-                player.enqueue(song, false, false);
-                queued.push(song);
-            }
-        }
-
-        player.seedPlaylist(queued);
-        await player.isPlaying();
+        const { queued, skipped } = await enqueueStoredPlaylist(
+            client,
+            guild,
+            voice,
+            ctx.channel,
+            author,
+            rows
+        );
         const suffix = skipped > 0 ? ` (${skipped} skipped)` : '';
         return await this.note(
             client,
             ctx,
             this.copy(ctx, 'loaded', {
                 name: request.name,
-                count: queued.length,
+                count: queued,
                 skipped: suffix,
             }),
             client.color.main
