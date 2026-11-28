@@ -80,9 +80,9 @@ export function checkTrack(
         });
     }
     // `/playnext <playlist>` builds its batch before inserting it, so the
-    // queue alone would let every track pass the queue/user caps.
-    const queued = player.queue.length + (player.current ? 1 : 0) + pending.length;
-    if (limits.maxQueue > 0 && queued >= limits.maxQueue) {
+    // queue alone would let every track pass the queue/user caps; the pending
+    // batch counts against the same room predicate every enqueue path uses.
+    if (!queueHasRoom(player, limits, pending.length)) {
         return copy('queueFull', { count: limits.maxQueue });
     }
     const requested = [...player.queue, ...pending].filter(
