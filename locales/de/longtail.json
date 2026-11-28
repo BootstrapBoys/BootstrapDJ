@@ -103,6 +103,7 @@
         "unknownSetting": "Unbekannte Einstellung. Nutze eine der folgenden: {{keys}}.",
         "valueTooLong": "Dieser Wert ist zu lang.",
         "ephemeralInvalid": "`ephemeral` muss `true` (privat) oder `false` (öffentlich) sein.",
+        "invalidValue": "Ungültiger Wert für **{{key}}**. Zulässig: {{accepted}}.",
         "languageChoices": "Wähle eine von: {{languages}}.",
         "setValue": "**{{key}}** auf `{{value}}` gesetzt."
     },

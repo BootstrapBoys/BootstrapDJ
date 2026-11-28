@@ -1,17 +1,8 @@
 import { ApplicationCommandOptionType } from 'discord.js';
 
 import { BootstrapClient, Command, Context } from '../../core/index.js';
-import {
-    isSupportedLanguage,
-    languageName,
-    localizedDescriptions,
-    resolveLanguage,
-    SUPPORTED_LANGUAGES,
-} from '../../lib/i18n.js';
-
-function availableLanguages(): string {
-    return SUPPORTED_LANGUAGES.map(language => languageName(language)).join(', ');
-}
+import { languageName, localizedDescriptions, SUPPORTED_LANGUAGES } from '../../lib/i18n.js';
+import { availableLanguages, resolveSettingLanguage } from '../../lib/SettingsSchema.js';
 
 export default class Language extends Command {
     public constructor(client: BootstrapClient) {
@@ -97,14 +88,14 @@ export default class Language extends Command {
         guildId: string,
         requested: string
     ): Promise<unknown> {
-        if (!isSupportedLanguage(requested)) {
+        const language = resolveSettingLanguage(requested);
+        if (!language) {
             return await this.reply(
                 client,
                 ctx,
                 ctx.t('common:language.invalid', { languages: availableLanguages() })
             );
         }
-        const language = resolveLanguage(requested);
         await client.db.setGuildSetting(guildId, 'language', language);
         ctx.setLanguage(language);
         return await this.reply(

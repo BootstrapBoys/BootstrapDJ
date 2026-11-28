@@ -103,6 +103,7 @@
         "unknownSetting": "Onbekende instelling. Gebruik een van: {{keys}}.",
         "valueTooLong": "Die waarde is te lang.",
         "ephemeralInvalid": "`ephemeral` moet `true` (privé) of `false` (openbaar) zijn.",
+        "invalidValue": "Ongeldige waarde voor **{{key}}**. Toegestaan: {{accepted}}.",
         "languageChoices": "Kies een van: {{languages}}.",
         "setValue": "**{{key}}** ingesteld op `{{value}}`."
     },

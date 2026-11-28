@@ -1,118 +1,19 @@
 import type { BootstrapClient } from '../core/index.js';
-import { isSupportedLanguage, resolveLanguage } from '../lib/i18n.js';
-import { AUTOPLAY_FIELDS, DEFAULTS, isKnownSetting } from '../lib/SettingsSchema.js';
+import {
+    AUTOPLAY_FIELDS,
+    defaultAutoplaySource,
+    DEFAULTS,
+    isKnownSetting,
+    resolveAutoplaySeeds,
+    SettingValidationError,
+    validateSetting,
+} from '../lib/SettingsSchema.js';
 import { FILTERS } from './filters.js';
 import type { PlayerSnapshot } from './shardApi.js';
 
-const AUTOPLAY_SOURCES = ['chart', 'curated', 'legacy'];
-const REPEAT_MODES = ['off', 'repeat', 'queue'];
-
-const BOOLEAN_SETTINGS = new Set([
-    'defaultautoplay',
-    'defaultshuffle',
-    'voteskip',
-    'announce',
-    'ephemeral',
-    'autocorrect',
-    'volumeautomatic',
-    'locked',
-    'allowthreads',
-    'audiotapallowall',
-    'dashboardvoicepriority',
-]);
-
-/** Integer settings and their accepted range (undefined = any >= 0). */
-const NUMERIC_SETTINGS = new Map<string, { min: number; max: number }>([
-    ['defaultvolume', { min: 0, max: 200 }],
-    ['maxqueue', { min: 0, max: Number.MAX_SAFE_INTEGER }],
-    ['maxuserqueue', { min: 0, max: Number.MAX_SAFE_INTEGER }],
-    ['voteskippercent', { min: 0, max: 100 }],
-    ['deleteafter', { min: 0, max: Number.MAX_SAFE_INTEGER }],
-    ['maxtracklength', { min: 0, max: Number.MAX_SAFE_INTEGER }],
-    ['mintracklength', { min: 0, max: Number.MAX_SAFE_INTEGER }],
-    ['maxusertracks', { min: 0, max: Number.MAX_SAFE_INTEGER }],
-    ['maxusertrackslength', { min: 0, max: Number.MAX_SAFE_INTEGER }],
-    ['maxplaylisttracks', { min: 0, max: Number.MAX_SAFE_INTEGER }],
-    ['maxplaylistlength', { min: 0, max: Number.MAX_SAFE_INTEGER }],
-    ['loudnesstarget', { min: -60, max: 0 }],
-    ['timeoutlisteners', { min: 0, max: Number.MAX_SAFE_INTEGER }],
-    ['timeoutpause', { min: 0, max: Number.MAX_SAFE_INTEGER }],
-    ['timeoutplaying', { min: 0, max: Number.MAX_SAFE_INTEGER }],
-    ['timeoutconfirmation', { min: 0, max: Number.MAX_SAFE_INTEGER }],
-]);
-
-const MAX_VALUE_LENGTH = 1_000;
-const MAX_AUTOPLAY_SEEDS = 10;
-
-/** A dashboard input that must be reported as 400, not as a server failure. */
-export class SettingValidationError extends Error {
-    public constructor(message: string) {
-        super(message);
-        this.name = 'SettingValidationError';
-    }
-}
-
-function normalizeSeeds(value: string): string {
-    return value
-        .split(',')
-        .map(seed => seed.trim())
-        .filter(Boolean)
-        .slice(0, MAX_AUTOPLAY_SEEDS)
-        .join(', ');
-}
-
-/**
- * Validate and normalize one dashboard value. An empty string stays an
- * explicit "unset" for every key except autoplay source, which is ignored by
- * the caller; non-empty enums, booleans and integers must be exact.
- */
-export function validateSetting(key: string, value: string): string {
-    if (value.length > MAX_VALUE_LENGTH) {
-        throw new SettingValidationError(`${key} is longer than ${MAX_VALUE_LENGTH} characters.`);
-    }
-    if (key === 'autoplayseeds') return normalizeSeeds(value);
-    if (key === 'language') {
-        if (value === '') return '';
-        if (!isSupportedLanguage(value)) {
-            throw new SettingValidationError('Language is not available.');
-        }
-        return resolveLanguage(value);
-    }
-    if (value === '') return '';
-
-    if (key === 'autoplaysource') {
-        const source = value.trim().toLowerCase();
-        if (!AUTOPLAY_SOURCES.includes(source)) {
-            throw new SettingValidationError('Autoplay source must be chart, curated, or legacy.');
-        }
-        return source;
-    }
-    if (key === 'defaultrepeat') {
-        const mode = value.trim().toLowerCase();
-        if (!REPEAT_MODES.includes(mode)) {
-            throw new SettingValidationError('Repeat mode must be off, repeat, or queue.');
-        }
-        return mode;
-    }
-    if (BOOLEAN_SETTINGS.has(key)) {
-        const flag = value.trim().toLowerCase();
-        if (flag !== 'true' && flag !== 'false') {
-            throw new SettingValidationError(`${key} must be true or false.`);
-        }
-        return flag;
-    }
-    const numeric = NUMERIC_SETTINGS.get(key);
-    if (numeric) {
-        const parsed = Number(value);
-        if (!Number.isInteger(parsed) || parsed < numeric.min || parsed > numeric.max) {
-            throw new SettingValidationError(
-                `${key} must be an integer between ${numeric.min} and ${numeric.max}.`
-            );
-        }
-        return String(parsed);
-    }
-    return value;
-}
+// Kept as state-level exports for the dashboard API and its tests; the rules
+// themselves live in lib/SettingsSchema.ts so every surface accepts one set.
+export { SettingValidationError, validateSetting };
 
 /** Fields of a player snapshot that are safe to ship with the page state. */
 function playerView(player: PlayerSnapshot | null): Record<string, unknown> | null {
@@ -182,11 +83,6 @@ export async function effectiveSettings(
     );
 }
 
-function defaultAutoplaySource(client: BootstrapClient, seeds: string): string {
-    if (seeds) return 'curated';
-    return client.config.autoplayChart ? 'chart' : 'legacy';
-}
-
 /**
  * Validate a whole dashboard form before writing anything, then persist it in
  * one transaction. Autoplay source and seeds are merged into a single
@@ -222,9 +118,16 @@ export async function saveSettings(
     let autoplay: { source: string; seeds: string } | 'delete' | null = null;
     if (source !== undefined || seeds !== undefined) {
         const current = await client.db.getAutoplaySetting(guildId).catch(() => null);
-        const chosenSeeds = seeds ?? current?.seeds ?? client.config.autoplaySeeds.join(', ');
+        const chosenSeeds = resolveAutoplaySeeds(
+            seeds,
+            current?.seeds,
+            client.config.autoplaySeeds
+        );
         autoplay = {
-            source: source ?? current?.source ?? defaultAutoplaySource(client, chosenSeeds),
+            source:
+                source ??
+                current?.source ??
+                defaultAutoplaySource(chosenSeeds.length > 0, client.config.autoplayChart),
             seeds: chosenSeeds,
         };
     } else if (reset) {

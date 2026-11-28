@@ -103,6 +103,7 @@
         "unknownSetting": "不明な設定です。次のいずれかを使用してください: {{keys}}。",
         "valueTooLong": "その値は長すぎます。",
         "ephemeralInvalid": "`ephemeral` は `true`（非公開）または `false`（公開）である必要があります。",
+        "invalidValue": "**{{key}}** の値が無効です。使用できる値: {{accepted}}",
         "languageChoices": "次のいずれかを選択してください: {{languages}}。",
         "setValue": "**{{key}}** を `{{value}}` に設定しました。"
     },

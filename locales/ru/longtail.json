@@ -103,6 +103,7 @@
         "unknownSetting": "Неизвестная настройка. Используй одну из: {{keys}}.",
         "valueTooLong": "Это значение слишком длинное.",
         "ephemeralInvalid": "`ephemeral` должен быть `true` (приватно) или `false` (публично).",
+        "invalidValue": "Недопустимое значение для **{{key}}**. Допустимо: {{accepted}}.",
         "languageChoices": "Выбери один из вариантов: {{languages}}.",
         "setValue": "Для **{{key}}** установлено значение `{{value}}`."
     },

@@ -103,6 +103,7 @@
         "unknownSetting": "Bilinmeyen ayar. Şunlardan birini kullanın: {{keys}}.",
         "valueTooLong": "Bu değer çok uzun.",
         "ephemeralInvalid": "`ephemeral` `true` (özel) veya `false` (herkese açık) olmalıdır.",
+        "invalidValue": "**{{key}}** için geçersiz değer. Kabul edilen: {{accepted}}.",
         "languageChoices": "Şunlardan birini seçin: {{languages}}.",
         "setValue": "**{{key}}** `{{value}}` olarak ayarlandı."
     },

@@ -103,6 +103,7 @@
         "unknownSetting": "未知的設定。請使用下列其中一項：{{keys}}。",
         "valueTooLong": "該值過長。",
         "ephemeralInvalid": "`ephemeral` 必須是 `true`（私人）或 `false`（公開）。",
+        "invalidValue": "**{{key}}** 的值無效。可接受的值：{{accepted}}",
         "languageChoices": "請選擇下列其中一種：{{languages}}。",
         "setValue": "已將 **{{key}}** 設為 `{{value}}`。"
     },

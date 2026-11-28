@@ -103,6 +103,7 @@
         "unknownSetting": "Pengaturan tidak dikenal. Gunakan salah satu dari: {{keys}}.",
         "valueTooLong": "Nilai tersebut terlalu panjang.",
         "ephemeralInvalid": "`ephemeral` harus `true` (privat) atau `false` (publik).",
+        "invalidValue": "Nilai tidak valid untuk **{{key}}**. Diterima: {{accepted}}.",
         "languageChoices": "Pilih salah satu dari: {{languages}}.",
         "setValue": "**{{key}}** diatur ke `{{value}}`."
     },

@@ -2,17 +2,22 @@ import { ApplicationCommandOptionType } from 'discord.js';
 
 import { BootstrapClient, Command, Context } from '../../core/index.js';
 import {
-    isSupportedLanguage,
-    languageName,
-    resolveLanguage,
-    SUPPORTED_LANGUAGES,
-} from '../../lib/i18n.js';
-import { AUTOPLAY_FIELDS, DEFAULTS, isKnownSetting } from '../../lib/SettingsSchema.js';
+    AUTOPLAY_FIELDS,
+    availableLanguages,
+    DEFAULTS,
+    describeSettingAcceptance,
+    isAutoplaySource,
+    isKnownSetting,
+    MAX_SETTING_VALUE_LENGTH,
+    normalizeSettingEnum,
+    resolveAutoplaySeeds,
+    SettingValidationError,
+    splitSeeds,
+    validateSetting,
+} from '../../lib/SettingsSchema.js';
 import { tr } from '../../lib/i18nContext.js';
 
 type Field = { key: string; value: string; reset: boolean };
-
-const VALUE_LIMIT = 200;
 
 export default class Settings extends Command {
     public constructor(client: BootstrapClient) {
@@ -75,6 +80,18 @@ export default class Settings extends Command {
     private fail(client: BootstrapClient, ctx: Context, text: string): Promise<unknown> {
         return ctx.sendMessage({
             embeds: [client.embed().setColor(client.color.red).setDescription(text)],
+        });
+    }
+
+    /** Reply copy for a value the shared validator refused. */
+    private invalidValue(ctx: Context, key: string): string {
+        if (key === 'ephemeral') return this.copy(ctx, 'ephemeralInvalid');
+        if (key === 'language') {
+            return this.copy(ctx, 'languageChoices', { languages: availableLanguages() });
+        }
+        return this.copy(ctx, 'invalidValue', {
+            key,
+            accepted: describeSettingAcceptance(key),
         });
     }
 
@@ -157,28 +174,25 @@ export default class Settings extends Command {
         }
 
         if (key === 'autoplaysource') {
-            if (!['chart', 'curated', 'legacy'].includes(value)) {
+            const source = normalizeSettingEnum(value);
+            if (!isAutoplaySource(source)) {
                 return await this.fail(client, ctx, this.copy(ctx, 'sourceInvalid'));
             }
             await client.db.setAutoplaySetting(guildId, {
-                source: value,
-                seeds: current?.seeds ?? client.config.autoplaySeeds.join(', '),
+                source,
+                seeds: resolveAutoplaySeeds(undefined, current?.seeds, client.config.autoplaySeeds),
             });
             return await ctx.sendMessage({
                 embeds: [
                     client
                         .embed()
                         .setColor(client.color.green)
-                        .setDescription(this.copy(ctx, 'sourceSet', { source: value })),
+                        .setDescription(this.copy(ctx, 'sourceSet', { source })),
                 ],
             });
         }
 
-        const seeds = value
-            .split(',')
-            .map(seed => seed.trim())
-            .filter(Boolean)
-            .slice(0, 10);
+        const seeds = splitSeeds(value);
         if (seeds.length === 0) return await this.fail(client, ctx, this.copy(ctx, 'provideSeed'));
         await client.db.setAutoplaySetting(guildId, { source: 'curated', seeds: seeds.join(', ') });
         return await ctx.sendMessage({
@@ -238,33 +252,26 @@ export default class Settings extends Command {
             });
         }
 
-        if (field.value.length > VALUE_LIMIT)
+        if (field.value.length > MAX_SETTING_VALUE_LENGTH)
             return await this.fail(client, ctx, this.copy(ctx, 'valueTooLong'));
-        if (key === 'ephemeral' && field.value !== 'true' && field.value !== 'false') {
-            return await this.fail(client, ctx, this.copy(ctx, 'ephemeralInvalid'));
-        }
-        if (key === 'language') {
-            if (!isSupportedLanguage(field.value)) {
-                return await this.fail(
-                    client,
-                    ctx,
-                    this.copy(ctx, 'languageChoices', {
-                        languages: SUPPORTED_LANGUAGES.map(language => languageName(language)).join(
-                            ', '
-                        ),
-                    })
-                );
-            }
-            field.value = resolveLanguage(field.value);
+
+        let value: string;
+        try {
+            value = validateSetting(key, field.value);
+        } catch (error) {
+            if (!(error instanceof SettingValidationError)) throw error;
+            return await this.fail(client, ctx, this.invalidValue(ctx, key));
         }
 
-        await client.db.setGuildSetting(guild.id, key, field.value);
+        await client.db.setGuildSetting(guild.id, key, value);
+        // The confirmation must be written in the language just selected.
+        if (key === 'language') ctx.setLanguage(value);
         return await ctx.sendMessage({
             embeds: [
                 client
                     .embed()
                     .setColor(client.color.green)
-                    .setDescription(this.copy(ctx, 'setValue', { key, value: field.value })),
+                    .setDescription(this.copy(ctx, 'setValue', { key, value })),
             ],
         });
     }
