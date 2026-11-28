@@ -61,6 +61,35 @@ function deny(content: string): GateResult {
 }
 
 /**
+ * Charge the cooldown bucket for one command and member.
+ *
+ * The bucket key is the resolved command, not the typed token, so `!skip`,
+ * `!s` and `/skip` all spend the same cooldown. Returns the seconds left when
+ * the member is refused, or `null` once the invocation is charged. Callers
+ * charge this as the gate's last step, so no refusal can burn a cooldown.
+ */
+function chargeCooldown(
+    client: BootstrapClient,
+    command: Command,
+    memberId: string
+): number | null {
+    const timestamps = client.cooldown.get(command.name) ?? new Collection<string, number>();
+    client.cooldown.set(command.name, timestamps);
+
+    const now = Date.now();
+    const cooldownAmount = Math.floor(command.cooldown) * 1000;
+    if (timestamps.has(memberId)) {
+        const expiresAt = (timestamps.get(memberId) ?? now) + cooldownAmount;
+        const timeLeft = (expiresAt - now) / 1000;
+        if (timeLeft > 0.9) return timeLeft;
+    }
+
+    timestamps.set(memberId, now);
+    setTimeout(() => timestamps.delete(memberId), cooldownAmount);
+    return null;
+}
+
+/**
  * Developer access fails closed. A missing, empty or malformed owner list
  * grants dev-only commands to nobody, so a broken `OWNER_IDS` can never expose
  * `eval`, `shutdown` or `reload`.
@@ -228,30 +257,16 @@ export async function evaluateCommand(input: GateInput): Promise<GateResult> {
         return deny(t('errors:gate.everyone'));
     }
 
-    // One bucket per command, so every spelling of it shares the cooldown.
-    let timestamps = client.cooldown.get(command.name);
-    if (!timestamps) {
-        timestamps = new Collection<string, number>();
-        client.cooldown.set(command.name, timestamps);
-    }
-    const now = Date.now();
-    const cooldownAmount = Math.floor(command.cooldown ?? 3) * 1000;
-    if (!timestamps.has(member.id)) {
-        timestamps.set(member.id, now);
-        setTimeout(() => timestamps?.delete(member.id), cooldownAmount);
-    } else {
-        const expirationTime = (timestamps.get(member.id) ?? now) + cooldownAmount;
-        const timeLeft = (expirationTime - now) / 1000;
-        if (now < expirationTime && timeLeft > 0.9) {
-            return deny(
-                t('errors:gate.cooldown', {
-                    seconds: timeLeft.toFixed(1),
-                    command: command.name,
-                })
-            );
-        }
-        timestamps.set(member.id, now);
-        setTimeout(() => timestamps?.delete(member.id), cooldownAmount);
+    // Charged last: every refusal above answers without spending the member's
+    // cooldown, so a refused message can never block the next command.
+    const cooldownLeft = chargeCooldown(client, command, member.id);
+    if (cooldownLeft !== null) {
+        return deny(
+            t('errors:gate.cooldown', {
+                seconds: cooldownLeft.toFixed(1),
+                command: command.name,
+            })
+        );
     }
 
     return { ok: true };
