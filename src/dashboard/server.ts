@@ -445,11 +445,13 @@ export async function route(
         const audioTarget = await host.audioTap(guildId).catch(() => null);
         sendJson(res, 200, {
             ...data,
+            // initialState already carries the schema defaults: a read-only
+            // viewer keeps them (the dashboard language and settings form must
+            // still render) and a manager gets the stored values instead.
+            settings: access.settings ? await host.settings(guildId) : data.settings,
+            // One rights payload for the dashboard; audio.canListen mirrors it
+            // for API clients that only read the audio block.
             permissions: access,
-            // initialState already carries the schema defaults; replacing them
-            // with {} for a read-only viewer dropped the dashboard language
-            // back to en-US and blanked the settings form.
-            ...(access.settings ? { settings: await host.settings(guildId) } : {}),
             audio: { available: audioTarget !== null, canListen: access.listen },
         });
         return;

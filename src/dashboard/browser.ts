@@ -635,12 +635,15 @@ export const BROWSER_SCRIPT = String.raw`
         // Queue rows only carry jump affordances while the viewer has controls;
         // re-render them when that right flips.
         if (state.access.controls !== controls) state.queueSignature = null;
+        // One rights payload: Listen joins the same flags, so every control
+        // reads one snapshot instead of a separate audio.canListen field.
         state.access = {
             member: Boolean(source.member),
             owner: Boolean(source.owner),
             admin: Boolean(source.admin),
             controls,
             settings: Boolean(source.settings),
+            listen: Boolean(source.listen),
         };
         find('#settings-btn').style.display = state.access.settings ? '' : 'none';
         find('#player-controls').style.display = state.access.controls ? '' : 'none';
@@ -936,7 +939,7 @@ export const BROWSER_SCRIPT = String.raw`
         const disconnectButton = find('#disconnect-btn');
         if (!button || !label) return;
         const available = Boolean(state.data && state.data.audio && state.data.audio.available);
-        const canListen = Boolean(state.data && state.data.audio && state.data.audio.canListen);
+        const canListen = state.access.listen;
         if ((!available || !canListen) && audio.status !== 'off') {
             stopAudio();
             return;
@@ -1160,7 +1163,7 @@ export const BROWSER_SCRIPT = String.raw`
             !state.data ||
             !state.data.audio ||
             !state.data.audio.available ||
-            !state.data.audio.canListen
+            !state.access.listen
         ) {
             throw new Error(copy('player.audioUnavailableGuild', 'The audio tap is not available for this guild'));
         }
@@ -1250,7 +1253,7 @@ export const BROWSER_SCRIPT = String.raw`
             !state.data ||
             !state.data.audio ||
             !state.data.audio.available ||
-            !state.data.audio.canListen
+            !state.access.listen
         ) {
             notify(
                 copy('player.audioUnavailableDashboard', 'The audio tap is not available on this dashboard.'),
