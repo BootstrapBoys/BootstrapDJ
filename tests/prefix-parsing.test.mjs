@@ -201,8 +201,8 @@ test('playlist remove reads the index directly after the name', async () => {
     assert.deepEqual(removed, { name: 'mix', index: 3 });
 });
 
-test('playlist rename reads the target directly after the source name', async () => {
-    const calls = { created: null, deleted: null };
+test('playlist rename renames in place instead of re-creating the playlist', async () => {
+    const calls = { renamed: null, created: null, deleted: null, added: 0 };
     const exists = new Map([
         ['old', { name: 'old' }],
         ['new', null],
@@ -212,11 +212,19 @@ test('playlist rename reads the target directly after the source name', async ()
         db: {
             getPLaylist: async (_authorId, name) => exists.get(name) ?? null,
             getSong: async () => [],
+            renamePlaylist: async (_authorId, name, newName) => {
+                calls.renamed = { name, newName };
+                return true;
+            },
             createPlaylist: async (_authorId, name) => {
                 calls.created = name;
             },
             deletePlaylist: async (_authorId, name) => {
                 calls.deleted = name;
+                return true;
+            },
+            addSong: async () => {
+                calls.added += 1;
                 return true;
             },
         },
@@ -225,7 +233,12 @@ test('playlist rename reads the target directly after the source name', async ()
 
     await new CollectionCommand(fakeClient).run(client, ctx, ctx.args);
 
-    assert.deepEqual(calls, { created: 'new', deleted: 'old' });
+    assert.deepEqual(calls, {
+        renamed: { name: 'old', newName: 'new' },
+        created: null,
+        deleted: null,
+        added: 0,
+    });
 });
 
 test('playlist add keeps every word after the name as the search query', async () => {

@@ -552,10 +552,30 @@ export default class Collection extends Command {
         if (!merge && (await client.db.getPLaylist(request.authorId, request.target))) {
             return await this.fail(client, ctx, this.copy(ctx, 'targetExists'));
         }
-        if (!merge) await client.db.createPlaylist(request.authorId, request.target);
-        const copied = await this.copyInto(client, request.authorId, request.name, request.target);
-        if (request.action === 'rename')
-            await client.db.deletePlaylist(request.authorId, request.name);
+
+        let copied: number;
+        if (request.action === 'rename') {
+            // Rename in place. Re-creating the playlist re-inserts every track,
+            // silently drops rows that cannot be parsed, and can leave both
+            // playlists behind when the delete fails.
+            const renamed = await client.db.renamePlaylist(
+                request.authorId,
+                request.name,
+                request.target
+            );
+            if (!renamed) {
+                const source = await client.db.getPLaylist(request.authorId, request.name);
+                return await this.fail(
+                    client,
+                    ctx,
+                    this.copy(ctx, source ? 'targetExists' : 'notExist')
+                );
+            }
+            copied = (await client.db.getSong(request.authorId, request.target)).length;
+        } else {
+            if (!merge) await client.db.createPlaylist(request.authorId, request.target);
+            copied = await this.copyInto(client, request.authorId, request.name, request.target);
+        }
 
         const verb = this.copy(
             ctx,
