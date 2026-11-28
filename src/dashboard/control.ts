@@ -31,8 +31,15 @@ import {
     renamePlaylist,
 } from './playlists.js';
 import { effectiveSettings, saveSettings, SettingValidationError } from './state.js';
+import {
+    dispatchPlaylistAction,
+    dispatchPlaylistTrackAction,
+    flagValue,
+    isRecord,
+    readBody,
+    statsDays,
+} from './http.js';
 
-const MAX_BODY_BYTES = 64_000;
 const CONTROL_HEADER = 'x-bootstrap-control';
 
 function json(res: http.ServerResponse, status: number, payload: unknown): void {
@@ -53,40 +60,6 @@ function authorized(req: http.IncomingMessage): boolean {
     const supplied = String(req.headers[CONTROL_HEADER] ?? '');
     if (!expected || supplied.length !== expected.length) return false;
     return timingSafeEqual(Buffer.from(supplied), Buffer.from(expected));
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-    return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
-function readBody(req: http.IncomingMessage): Promise<Record<string, unknown>> {
-    return new Promise((resolve, reject) => {
-        let raw = '';
-        req.on('data', (chunk: Buffer) => {
-            raw += chunk.toString('utf8');
-            if (raw.length > MAX_BODY_BYTES) {
-                reject(new Error('Request too large'));
-                req.destroy();
-            }
-        });
-        req.on('end', () => {
-            if (!raw) {
-                resolve({});
-                return;
-            }
-            try {
-                const parsed: unknown = JSON.parse(raw);
-                if (!isRecord(parsed)) {
-                    reject(new Error('Invalid JSON'));
-                    return;
-                }
-                resolve(parsed);
-            } catch {
-                reject(new Error('Invalid JSON'));
-            }
-        });
-        req.on('error', reject);
-    });
 }
 
 function stringValue(value: unknown): string {
@@ -232,10 +205,7 @@ async function handleControl(
 
     if (method === 'GET' && path === '/internal/stats') {
         const guildId = url.searchParams.get('guildId') ?? '';
-        const requested = Number(url.searchParams.get('days') ?? 7);
-        const days = Number.isFinite(requested)
-            ? Math.min(90, Math.max(1, Math.floor(requested)))
-            : 7;
+        const days = statsDays(url.searchParams.get('days'));
         json(res, 200, await client.db.getStats(guildId, days));
         return;
     }
@@ -291,19 +261,16 @@ async function handleControl(
             json(res, 400, { error: 'userId is required' });
             return;
         }
-        if (stringValue(body.action) === 'create') {
-            json(res, 200, await createPlaylist(client, userId, name));
+        const result = await dispatchPlaylistAction(stringValue(body.action), {
+            create: () => createPlaylist(client, userId, name),
+            rename: () => renamePlaylist(client, userId, name, stringValue(body.newName)),
+            delete: () => deletePlaylist(client, userId, name),
+        });
+        if (!result) {
+            json(res, 400, { ok: false, status: 400, error: 'Unknown playlist action' });
             return;
         }
-        if (stringValue(body.action) === 'rename') {
-            json(res, 200, await renamePlaylist(client, userId, name, stringValue(body.newName)));
-            return;
-        }
-        if (stringValue(body.action) === 'delete') {
-            json(res, 200, await deletePlaylist(client, userId, name));
-            return;
-        }
-        json(res, 400, { ok: false, status: 400, error: 'Unknown playlist action' });
+        json(res, 200, result);
         return;
     }
 
@@ -327,37 +294,24 @@ async function handleControl(
             return;
         }
         const action = stringValue(body.action);
-        if (action === 'add') {
-            json(
-                res,
-                200,
-                await addPlaylistTracks(
+        const result = await dispatchPlaylistTrackAction(action, {
+            add: () =>
+                addPlaylistTracks(
                     client,
                     userId,
                     name,
                     stringValue(body.query),
                     stringValue(body.guildId)
-                )
-            );
+                ),
+            remove: () => removePlaylistTrack(client, userId, name, stringValue(body.key)),
+            removeAt: () => removePlaylistTrackAt(client, userId, name, Number(body.index ?? 0)),
+            clear: () => clearPlaylist(client, userId, name),
+        });
+        if (!result) {
+            json(res, 400, { ok: false, status: 400, error: 'Unknown playlist track action' });
             return;
         }
-        if (action === 'remove') {
-            json(res, 200, await removePlaylistTrack(client, userId, name, stringValue(body.key)));
-            return;
-        }
-        if (action === 'removeAt') {
-            json(
-                res,
-                200,
-                await removePlaylistTrackAt(client, userId, name, Number(body.index ?? 0))
-            );
-            return;
-        }
-        if (action === 'clear') {
-            json(res, 200, await clearPlaylist(client, userId, name));
-            return;
-        }
-        json(res, 400, { ok: false, status: 400, error: 'Unknown playlist track action' });
+        json(res, 200, result);
         return;
     }
 
@@ -366,7 +320,7 @@ async function handleControl(
         const userId = stringValue(body.userId);
         const guildId = stringValue(body.guildId);
         const name = stringValue(body.name);
-        const shuffle = body.shuffle === true || body.shuffle === 'true';
+        const shuffle = flagValue(body.shuffle);
         if (!userId || !guildId) {
             json(res, 400, {
                 ok: false,

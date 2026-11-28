@@ -33,8 +33,15 @@ import { type GuildAccess, NO_ACCESS } from './shardApi.js';
 import { initialState, SettingValidationError } from './state.js';
 import { maxAudioStreamsPerUser } from './limits.js';
 import { startAccessLease } from './accessLease.js';
+import {
+    dispatchPlaylistAction,
+    dispatchPlaylistTrackAction,
+    flagValue,
+    isRecord,
+    readBody,
+    statsDays,
+} from './http.js';
 
-const MAX_BODY_BYTES = 64_000;
 const RATE_WINDOW_MS = 60_000;
 const AUTH_ATTEMPTS_PER_MINUTE = 30;
 const MUTATIONS_PER_MINUTE = 180;
@@ -90,10 +97,6 @@ function publishDashboardAudio(host: DashboardHost, guildId: string, count: numb
     });
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-    return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
 function sendJson(res: http.ServerResponse, status: number, payload: unknown): void {
     res.writeHead(status, { 'content-type': 'application/json', 'cache-control': 'no-store' });
     res.end(JSON.stringify(payload));
@@ -126,36 +129,6 @@ function securityHeaders(res: http.ServerResponse): void {
         'Content-Security-Policy',
         "default-src 'self'; img-src 'self' https: data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; worker-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
     );
-}
-
-function readBody(req: http.IncomingMessage): Promise<Record<string, unknown>> {
-    return new Promise((resolve, reject) => {
-        let raw = '';
-        req.on('data', (chunk: Buffer) => {
-            raw += chunk.toString('utf8');
-            if (raw.length > MAX_BODY_BYTES) {
-                reject(new Error('Request too large'));
-                req.destroy();
-            }
-        });
-        req.on('end', () => {
-            if (!raw) {
-                resolve({});
-                return;
-            }
-            try {
-                const parsed: unknown = JSON.parse(raw);
-                if (!isRecord(parsed)) {
-                    reject(new Error('Invalid JSON'));
-                    return;
-                }
-                resolve(parsed);
-            } catch {
-                reject(new Error('Invalid JSON'));
-            }
-        });
-        req.on('error', reject);
-    });
 }
 
 function bodyText(value: unknown, fallback: string = ''): string {
@@ -609,10 +582,7 @@ export async function route(
             guildDenied(res);
             return;
         }
-        const requested = Number(url.searchParams.get('days') ?? 7);
-        const days = Number.isFinite(requested)
-            ? Math.min(90, Math.max(1, Math.floor(requested)))
-            : 7;
+        const days = statsDays(url.searchParams.get('days'));
         const stats = await host.stats(guildId, days);
         sendJson(res, 200, await decorateStats(host, stats));
         return;
@@ -645,16 +615,13 @@ export async function route(
     if (method === 'POST' && path === '/api/playlists') {
         const body = await readBody(req);
         const userId = dashboardUserId(req);
-        const action = bodyText(body.action);
         const name = bodyText(body.name);
-        let result;
-        if (action === 'create') {
-            result = await host.createPlaylist(userId, name);
-        } else if (action === 'rename') {
-            result = await host.renamePlaylist(userId, name, bodyText(body.newName));
-        } else if (action === 'delete') {
-            result = await host.deletePlaylist(userId, name);
-        } else {
+        const result = await dispatchPlaylistAction(bodyText(body.action), {
+            create: () => host.createPlaylist(userId, name),
+            rename: () => host.renamePlaylist(userId, name, bodyText(body.newName)),
+            delete: () => host.deletePlaylist(userId, name),
+        });
+        if (!result) {
             sendJson(res, 400, { ok: false, error: 'Unknown playlist action' });
             return;
         }
@@ -673,22 +640,14 @@ export async function route(
         const body = await readBody(req);
         const userId = dashboardUserId(req);
         const name = bodyText(body.name);
-        const action = bodyText(body.action);
-        let result;
-        if (action === 'add') {
-            result = await host.addPlaylistTracks(
-                userId,
-                name,
-                bodyText(body.query),
-                bodyText(body.guildId)
-            );
-        } else if (action === 'remove') {
-            result = await host.removePlaylistTrack(userId, name, bodyText(body.key));
-        } else if (action === 'removeAt') {
-            result = await host.removePlaylistTrackAt(userId, name, Number(body.index ?? 0));
-        } else if (action === 'clear') {
-            result = await host.clearPlaylist(userId, name);
-        } else {
+        const result = await dispatchPlaylistTrackAction(bodyText(body.action), {
+            add: () =>
+                host.addPlaylistTracks(userId, name, bodyText(body.query), bodyText(body.guildId)),
+            remove: () => host.removePlaylistTrack(userId, name, bodyText(body.key)),
+            removeAt: () => host.removePlaylistTrackAt(userId, name, Number(body.index ?? 0)),
+            clear: () => host.clearPlaylist(userId, name),
+        });
+        if (!result) {
             sendJson(res, 400, { ok: false, error: 'Unknown playlist track action' });
             return;
         }
@@ -700,7 +659,7 @@ export async function route(
         const body = await readBody(req);
         const guildId = bodyText(body.guildId);
         const name = bodyText(body.name);
-        const shuffle = body.shuffle === true || body.shuffle === 'true';
+        const shuffle = flagValue(body.shuffle);
         const access = await resolveAccess(host, req, guildId, true);
         if (!access.member) {
             guildDenied(res);

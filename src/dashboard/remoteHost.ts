@@ -21,6 +21,7 @@ import {
     DashboardRemoteError,
     type DashboardUserIdentity,
 } from './host.js';
+import type { PlaylistAction, PlaylistTrackAction } from './http.js';
 import type { AudioTapTarget } from './audioTap.js';
 
 type JsonRecord = Record<string, unknown>;
@@ -226,12 +227,33 @@ export class RemoteDashboardHost implements DashboardHost {
         );
     }
 
+    /**
+     * Playlist mutations travel as one POST with the action in the body; the
+     * action names come from the shared list the control server dispatches on.
+     */
+    private async playlistAction<T extends PlaylistMutationResult>(
+        action: PlaylistAction,
+        fields: { userId: string; name: string; newName?: string }
+    ): Promise<T> {
+        return await this.request<T>('POST', '/internal/playlists', { action, ...fields });
+    }
+
+    private async playlistTrackAction<T extends PlaylistMutationResult>(
+        action: PlaylistTrackAction,
+        fields: {
+            userId: string;
+            name: string;
+            query?: string;
+            guildId?: string;
+            key?: string;
+            index?: number;
+        }
+    ): Promise<T> {
+        return await this.request<T>('POST', '/internal/playlists/tracks', { action, ...fields });
+    }
+
     public async createPlaylist(userId: string, name: string): Promise<PlaylistMutationResult> {
-        return await this.request<PlaylistMutationResult>('POST', '/internal/playlists', {
-            action: 'create',
-            userId,
-            name,
-        });
+        return await this.playlistAction('create', { userId, name });
     }
 
     public async renamePlaylist(
@@ -239,20 +261,11 @@ export class RemoteDashboardHost implements DashboardHost {
         name: string,
         newName: string
     ): Promise<PlaylistMutationResult> {
-        return await this.request<PlaylistMutationResult>('POST', '/internal/playlists', {
-            action: 'rename',
-            userId,
-            name,
-            newName,
-        });
+        return await this.playlistAction('rename', { userId, name, newName });
     }
 
     public async deletePlaylist(userId: string, name: string): Promise<PlaylistMutationResult> {
-        return await this.request<PlaylistMutationResult>('POST', '/internal/playlists', {
-            action: 'delete',
-            userId,
-            name,
-        });
+        return await this.playlistAction('delete', { userId, name });
     }
 
     public async addPlaylistTracks(
@@ -261,8 +274,7 @@ export class RemoteDashboardHost implements DashboardHost {
         query: string,
         guildId?: string
     ): Promise<PlaylistAddResult> {
-        return await this.request<PlaylistAddResult>('POST', '/internal/playlists/tracks', {
-            action: 'add',
+        return await this.playlistTrackAction('add', {
             userId,
             name,
             query,
@@ -275,12 +287,7 @@ export class RemoteDashboardHost implements DashboardHost {
         name: string,
         key: string
     ): Promise<PlaylistMutationResult> {
-        return await this.request<PlaylistMutationResult>('POST', '/internal/playlists/tracks', {
-            action: 'remove',
-            userId,
-            name,
-            key,
-        });
+        return await this.playlistTrackAction('remove', { userId, name, key });
     }
 
     public async removePlaylistTrackAt(
@@ -288,20 +295,11 @@ export class RemoteDashboardHost implements DashboardHost {
         name: string,
         index: number
     ): Promise<PlaylistMutationResult> {
-        return await this.request<PlaylistMutationResult>('POST', '/internal/playlists/tracks', {
-            action: 'removeAt',
-            userId,
-            name,
-            index,
-        });
+        return await this.playlistTrackAction('removeAt', { userId, name, index });
     }
 
     public async clearPlaylist(userId: string, name: string): Promise<PlaylistMutationResult> {
-        return await this.request<PlaylistMutationResult>('POST', '/internal/playlists/tracks', {
-            action: 'clear',
-            userId,
-            name,
-        });
+        return await this.playlistTrackAction('clear', { userId, name });
     }
 
     public async loadPlaylist(
