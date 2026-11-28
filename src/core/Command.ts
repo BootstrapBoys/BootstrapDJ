@@ -1,6 +1,7 @@
 import type { ApplicationCommandOption, LocalizationMap, PermissionsString } from 'discord.js';
 
 import type BootstrapClient from './BootstrapClient.js';
+import type Context from './Context.js';
 
 /** Player preconditions declared by a command and enforced before execution. */
 export interface CommandPlayerRules {
@@ -130,11 +131,7 @@ export default class Command {
     }
 
     /** Subclasses replace this; the default keeps metadata-only commands safe. */
-    public async run(
-        _client: BootstrapClient,
-        _message: unknown,
-        _args: string[]
-    ): Promise<unknown> {
+    public async run(_client: BootstrapClient, _ctx: Context, _args: string[]): Promise<unknown> {
         return await Promise.resolve();
     }
 }
