@@ -1,4 +1,4 @@
-import { defineFilterCommand, toggleFilter } from '../../lib/filterCommand.js';
+import { defineFilterCommand, toggleFilterFor } from '../../lib/filterCommand.js';
 
 export default defineFilterCommand({
     name: '8d',
@@ -6,10 +6,5 @@ export default defineFilterCommand({
     aliases: ['3d'],
     user: [],
     missingPlayer: null,
-    run: toggleFilter(
-        '8D',
-        '8D',
-        player => player.player.setRotation({ rotationHz: 0.2 }),
-        player => player.player.setRotation()
-    ),
+    run: toggleFilterFor('8d'),
 });

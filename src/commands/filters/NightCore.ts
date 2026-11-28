@@ -1,4 +1,4 @@
-import { defineFilterCommand, toggleFilter } from '../../lib/filterCommand.js';
+import { defineFilterCommand, toggleFilterFor } from '../../lib/filterCommand.js';
 
 export default defineFilterCommand({
     name: 'nightcore',
@@ -9,10 +9,5 @@ export default defineFilterCommand({
     },
     aliases: ['nc'],
     user: [],
-    run: toggleFilter(
-        'nightcore',
-        'Nightcore',
-        player => player.player.setTimescale({ speed: 1.165, pitch: 1.125, rate: 1.05 }),
-        player => player.player.setTimescale()
-    ),
+    run: toggleFilterFor('nightcore'),
 });

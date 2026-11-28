@@ -2,26 +2,39 @@ import { ApplicationCommandOptionType } from 'discord.js';
 import type { ApplicationCommandOption } from 'discord.js';
 
 import { BootstrapClient, Command, Context } from '../../core/index.js';
+import { FILTER_SPECS, filterById } from '../../lib/filterSpecs.js';
 import { tr } from '../../lib/i18nContext.js';
 
-const SIMPLE: Record<string, string> = {
-    '8d': '8d',
-    bassboost: 'bassboost',
-    distortion: 'distorsion',
-    karaoke: 'karaoke',
-    nightcore: 'nightcore',
-    reset: 'reset',
-    rotation: 'rotation',
-    tremolo: 'tremolo',
-    vibrato: 'vibrato',
-    lowpass: 'lowpass',
-};
-
-const VALUED: Record<string, string> = {
-    pitch: 'pitch',
-    rate: 'rate',
-    speed: 'speed',
-};
+/**
+ * The subcommand surface is projected from the shared filter table: every
+ * toggle is a bare subcommand, every value filter carries the generic value
+ * option. Each filter command still enforces its own bounds.
+ */
+function commandOptions(): ApplicationCommandOption[] {
+    return FILTER_SPECS.map((spec): ApplicationCommandOption => {
+        const description = `Apply ${spec.id}`;
+        if (spec.kind !== 'value') {
+            return {
+                name: spec.id,
+                description,
+                type: ApplicationCommandOptionType.Subcommand,
+            };
+        }
+        return {
+            name: spec.id,
+            description: `${description} with a value`,
+            type: ApplicationCommandOptionType.Subcommand,
+            options: [
+                {
+                    name: 'value',
+                    description: 'Effect value',
+                    type: ApplicationCommandOptionType.Number,
+                    required: true,
+                },
+            ],
+        };
+    });
+}
 
 export default class Filter extends Command {
     constructor(client: BootstrapClient) {
@@ -43,26 +56,7 @@ export default class Filter extends Command {
                 user: ['ManageGuild'],
             },
             slashCommand: true,
-            options: [
-                ...Object.keys(SIMPLE).map((name): ApplicationCommandOption => ({
-                    name,
-                    description: `Apply ${name}`,
-                    type: ApplicationCommandOptionType.Subcommand,
-                })),
-                ...Object.keys(VALUED).map((name): ApplicationCommandOption => ({
-                    name,
-                    description: `Apply ${name} with a value`,
-                    type: ApplicationCommandOptionType.Subcommand,
-                    options: [
-                        {
-                            name: 'value',
-                            description: 'Effect value',
-                            type: ApplicationCommandOptionType.Number,
-                            required: true,
-                        },
-                    ],
-                })),
-            ],
+            options: commandOptions(),
         });
     }
 
@@ -80,8 +74,8 @@ export default class Filter extends Command {
                 ],
             });
         }
-        const target = SIMPLE[effect] ?? VALUED[effect];
-        const command = target ? client.commands.get(target) : null;
+        const route = filterById(effect);
+        const command = route ? client.commands.get(route.command ?? route.id) : null;
         if (!command) {
             return await ctx.sendMessage({
                 embeds: [

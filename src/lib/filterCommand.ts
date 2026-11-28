@@ -2,6 +2,7 @@ import type { CommandOptions } from '../core/Command.js';
 import type { ApplicationCommandOption, PermissionsString } from 'discord.js';
 
 import { BootstrapClient, Command, Context, Dispatcher } from '../core/index.js';
+import { clearFilterSiblings, effectFilter, valueFilter } from './filterSpecs.js';
 import { tr } from './i18nContext.js';
 import { resolvePlayer } from './PlayerResolver.js';
 import { replyFail, replyOk } from './reply.js';
@@ -105,6 +106,7 @@ export function toggleFilter(
                 player.filters.splice(player.filters.indexOf(key), 1);
             } else {
                 await enable(player);
+                clearFilterSiblings(player, key);
                 player.filters.push(key);
             }
         } catch (error) {
@@ -163,8 +165,36 @@ export function numericFilter(options: NumericFilterOptions): FilterDefinition['
                 tr(ctx, 'longtail:filters.updateFailed', { filter: options.key })
             );
         }
+        clearFilterSiblings(player, options.key);
         if (!player.filters.includes(options.key)) player.filters.push(options.key);
         player.filterValues[options.key] = value;
         return await replyOk(client, ctx, options.success(value, ctx));
     };
+}
+
+/** Toggle run body for a filter declared in the shared descriptor table. */
+export function toggleFilterFor(id: string): FilterDefinition['run'] {
+    const spec = effectFilter(id);
+    if (spec.kind !== 'toggle') throw new Error(`Filter is not a toggle: ${id}`);
+    return toggleFilter(spec.label, spec.reply ?? spec.label, spec.on, spec.off);
+}
+
+export interface NumericFilterCopy {
+    invalid: FilterCopy;
+    outOfRange: FilterCopy;
+    success: (value: number, ctx: Context) => string;
+}
+
+/** Numeric run body for a filter declared in the shared descriptor table. */
+export function numericFilterFor(id: string, copy: NumericFilterCopy): FilterDefinition['run'] {
+    const spec = valueFilter(id);
+    return numericFilter({
+        key: spec.label,
+        min: spec.value.min,
+        max: spec.value.max,
+        invalid: copy.invalid,
+        outOfRange: copy.outOfRange,
+        apply: spec.on,
+        success: copy.success,
+    });
 }
