@@ -1,6 +1,7 @@
 import { ApplicationCommandOptionType, GuildMember, PermissionFlagsBits } from 'discord.js';
 
 import { BootstrapClient, Command, Context } from '../../core/index.js';
+import { parseFlagArgs } from '../../lib/flagArgs.js';
 import { tr } from '../../lib/i18nContext.js';
 
 type AutoplaySource = 'chart' | 'curated' | 'legacy';
@@ -115,10 +116,17 @@ export default class AutoplayConfig extends Command {
         }
 
         const first = (args[0] ?? '').toLowerCase();
-        if (first === 'reset') return { reset: true };
-        const source = isSource(first) ? first : undefined;
-        const rest = source ? args.slice(1) : args;
-        return { source, seeds: rest.join(' ').trim() || undefined, reset: false };
+        const { values, rest } = parseFlagArgs(args, ['source', 'seeds', 'reset']);
+        if (first === 'reset' || /^(true|1|yes)$/i.test(values.get('reset') ?? '')) {
+            return { reset: true };
+        }
+        const flaggedSource = (values.get('source') ?? '').toLowerCase();
+        const bareSource = !values.has('source') && isSource(first);
+        const source = isSource(flaggedSource) ? flaggedSource : bareSource ? first : undefined;
+        const words = rest.split(/\s+/).filter(Boolean);
+        const seedWords = bareSource ? words.slice(1) : words;
+        const seeds = [values.get('seeds'), seedWords.join(' ')].filter(Boolean).join(' ').trim();
+        return { source, seeds: seeds || undefined, reset: false };
     }
 
     private async show(
