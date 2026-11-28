@@ -154,6 +154,21 @@ export function blacklistText(language: string, entry: SongBlacklistEntry): stri
 }
 
 /**
+ * The refusal copy for a user barred from submitting songs, or null when they
+ * may request. Callers own the transport: commands reply through their
+ * `Context`, while the request channel posts an expiring notice in its channel.
+ */
+export async function blacklistRefusal(
+    client: BootstrapClient,
+    guildId: string,
+    userId: string,
+    language: string
+): Promise<string | null> {
+    const entry = await getSongBlacklistEntry(client, guildId, userId);
+    return entry ? blacklistText(language, entry) : null;
+}
+
+/**
  * Command-side guard. Returns true when the caller is blacklisted and the
  * refusal has already been sent, so the command can return immediately.
  */
@@ -164,15 +179,10 @@ export async function rejectBlacklistedRequester(
     const guild = ctx.guild;
     const author = ctx.author;
     if (!guild || !author) return false;
-    const entry = await getSongBlacklistEntry(client, guild.id, author.id);
-    if (!entry) return false;
+    const refusal = await blacklistRefusal(client, guild.id, author.id, ctx.locale);
+    if (!refusal) return false;
     await ctx.sendMessage({
-        embeds: [
-            client
-                .embed()
-                .setColor(client.color.red)
-                .setDescription(blacklistText(ctx.locale, entry)),
-        ],
+        embeds: [client.embed().setColor(client.color.red).setDescription(refusal)],
     });
     return true;
 }

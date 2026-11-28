@@ -16,8 +16,9 @@ import { LoadType } from 'shoukaku';
 import type { Song } from '../core/Dispatcher.js';
 import { BootstrapClient, Dispatcher } from '../core/index.js';
 import { getButtons } from './Buttons.js';
-import { blacklistText, getSongBlacklistEntry } from './SongBlacklist.js';
+import { blacklistRefusal } from './SongBlacklist.js';
 import { checkTrack, getPlayLimits } from './PlayLimits.js';
+import { queuePlayTracks, resolvePlayTracks } from './PlayRequest.js';
 import { deleteAfterSeconds } from './ResponseMode.js';
 import { translate } from './i18n.js';
 
@@ -228,14 +229,9 @@ async function setupStart(
     if (!mock) return;
     const lang = language ?? (await guildLanguage(client, message.guild.id));
 
-    const blacklisted = await getSongBlacklistEntry(client, message.guild.id, message.author.id);
-    if (blacklisted) {
-        return await sendTransient(
-            client,
-            channel,
-            blacklistText(lang, blacklisted),
-            client.color.red
-        );
+    const refusal = await blacklistRefusal(client, message.guild.id, message.author.id, lang);
+    if (refusal) {
+        return await sendTransient(client, channel, refusal, client.color.red);
     }
 
     try {
@@ -278,41 +274,33 @@ async function setupStart(
         }
 
         if (result.loadType !== LoadType.PLAYLIST) return;
-        if (result.data.tracks.length > client.config.maxPlaylistSize) {
-            return await sendTransient(
-                client,
-                channel,
-                copy(lang, 'playlistTooLong', { max: client.config.maxPlaylistSize }),
-                client.color.red
-            );
+        // The playlist caps, admission and autoplay seeding are the /play
+        // pipeline's; only the request-channel notice and panel differ.
+        const selection = resolvePlayTracks(result, {
+            playlistSizeLimit: client.config.maxPlaylistSize,
+            playlistTrackLimit: limits.maxPlaylistTracks,
+            playlistLengthLimit: limits.maxPlaylistLength,
+        });
+        if (!selection.ok) {
+            const text =
+                selection.reason === 'playlistTooLong'
+                    ? copy(lang, 'playlistTooLong', { max: selection.max })
+                    : copy(lang, 'noResults');
+            return await sendTransient(client, channel, text, client.color.red);
         }
 
-        const accepted: Song[] = [];
-        let playlistDuration = 0;
-        const wanted = result.data.tracks.slice(0, limits.maxPlaylistTracks || undefined);
-        for (const raw of wanted) {
-            // Same total-length cap as /play (PlayRequest.ts): keep the tracks
-            // that fit and stop at the first one that does not.
-            const trackLength = raw.info.isStream ? 0 : raw.info.length;
-            if (
-                limits.maxPlaylistLength > 0 &&
-                playlistDuration + trackLength > limits.maxPlaylistLength * 1000
-            ) {
-                break;
-            }
-            playlistDuration += trackLength;
-            const track = player.buildTrack(raw, message.author);
-            if (checkTrack(player, track, message.author.id, limits, [], lang)) continue;
-            accepted.push(track);
-            player.enqueue(track, false, false);
-        }
-        // The batch defines the autoplay lanes, exactly as in PlayRequest.
-        player.seedPlaylist(accepted);
+        const queued = queuePlayTracks(player, message.author, selection, {
+            mode: 'queue',
+            limits,
+            language: lang,
+            seedPlaylist: true,
+        });
         void player.persist();
         await player.isPlaying();
-        const skipped = wanted.length - accepted.length;
+        const count = queued.accepted.length;
+        const skipped = selection.droppedByLength + queued.rejected;
         const addedKey =
-            accepted.length === 1
+            count === 1
                 ? skipped > 0
                     ? 'addedOneSkipped'
                     : 'addedOne'
@@ -322,7 +310,7 @@ async function setupStart(
         await sendTransient(
             client,
             channel,
-            copy(lang, addedKey, { count: accepted.length, skipped }),
+            copy(lang, addedKey, { count, skipped }),
             client.color.main
         );
 

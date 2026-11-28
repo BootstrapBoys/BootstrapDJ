@@ -26,6 +26,8 @@ export type PlayTracks = {
     tracks: Track[];
     /** A playlist response seeds autoplay lanes and counts as one batch. */
     playlist: boolean;
+    /** Playlist tracks the duration budget left out, so callers can report it. */
+    droppedByLength: number;
 };
 
 export type PlaySelection =
@@ -71,10 +73,11 @@ export function resolvePlayTracks(
         // A track URL and a search both queue one track: the first result.
         const first = tracks[0];
         return first
-            ? { ok: true, tracks: [first], playlist: false }
+            ? { ok: true, tracks: [first], playlist: false, droppedByLength: 0 }
             : { ok: false, reason: 'empty' };
     }
     if (playlistTrackLimit) tracks = tracks.slice(0, playlistTrackLimit);
+    const offered = tracks.length;
     if (playlistLengthLimit && playlistLengthLimit > 0) {
         let total = 0;
         const fitting: Track[] = [];
@@ -86,7 +89,7 @@ export function resolvePlayTracks(
         }
         tracks = fitting;
     }
-    return { ok: true, tracks, playlist: true };
+    return { ok: true, tracks, playlist: true, droppedByLength: offered - tracks.length };
 }
 
 export type QueueTracksOptions = {
