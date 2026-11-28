@@ -5,7 +5,22 @@ Date: 2026-11-27. Baseline: branch `dev` at 59879b81, working tree clean,
 Method: read-only structural audit over seven subsystems (four buckets: hidden link, needless link,
 surplus, special case), one subagent each, every finding citing `path:line` and a cost. Findings are
 the audit's self-report; the four marked VERIFIED were re-read during consolidation.
-Nothing in this log has been applied. No file in the repo was modified to produce it.
+Nothing in this log was applied when it was written. Five items are now on `main` — see
+*Fixed on main* below; the rest is unapplied.
+
+## Fixed on main
+
+| Fix | Commit |
+|---|---|
+| Share import reads the sharer's playlist (`share.ownerId`), not the importer's | 2eaf0758 |
+| Playlist rows render `formatClock(track.duration)` (ms) instead of `formatDuration` (s) | f206801a |
+| `stop()` clears `paused`, `pauseWhenEmpty`, `paused247` | ef5fafe7 |
+| Documented `key:value` prefix flags parsed via one `parseFlagArgs` (`/sort`, `/autoplayconfig`) | 45cfe2de |
+| `settings autoplayreset` clears the override instead of printing status | 4633dbc4 |
+
+Gate on the fix branch: `tsc --noEmit`, `oxlint --deny-warnings`, `prettier --check`, `npm run build`
+and the full `node --test` suite (498 pass). The four new prefix/sort/autoplay tests fail against the
+pre-fix code. Nothing was deployed to production and the bot was not restarted.
 
 Scope: `src/core`, `src/commands/{music,manage,tools,filters,owner}`, `src/dashboard`, `src/lib`,
 `src/events`, `src/data`, `src/plugin`, `src/index.ts`, `src/ShardClient.ts`, `src/types.ts`.
@@ -13,6 +28,9 @@ Not audited: `src/generated` (Prisma client), `locales/`, `tests/`, `Lavalink/`,
 `application.yml`, and the ~2,300 lines of `src/core/player/*` outside the seams the core audit read.
 
 ## Top five by harm per line changed
+
+All five are fixed on `main`; the hashes are in *Fixed on main* above. The entries below are the
+findings as the audit reported them, kept as the rationale.
 
 1. **VERIFIED — share import copies from the importer, so it imports nothing** (`commands/manage/Collection.ts:292`):
    `copyInto(client, request.authorId, share.name, destination)` reads `getSong(authorId, source)`, i.e.
