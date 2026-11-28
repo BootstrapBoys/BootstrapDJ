@@ -8,6 +8,11 @@ import { randomBytes } from 'node:crypto';
 
 import { BootstrapClient, Command, Context } from '../../core/index.js';
 import { trackKey } from '../../core/player/TrackIdentity.js';
+import {
+    type ArgumentContract,
+    type ArgumentSlot,
+    readArguments,
+} from '../../lib/commandArguments.js';
 import { tr } from '../../lib/i18nContext.js';
 import { parsePlaylistRow } from '../../lib/PlaylistRows.js';
 import { buildPlaylistExport, playlistExportFilename } from '../../lib/PlaylistExport.js';
@@ -32,6 +37,58 @@ interface Request {
     code: string;
     authorId: string;
 }
+
+/** The fields the prefix layouts and slash options both bind. */
+type Field = 'name' | 'query' | 'target' | 'index' | 'code';
+
+const NAME: readonly ArgumentSlot<Field>[] = [{ name: 'name', at: 0 }];
+const NAME_AND_QUERY: readonly ArgumentSlot<Field>[] = [
+    { name: 'name', at: 0 },
+    { name: 'query', at: 'rest' },
+];
+const NAME_AND_TARGET: readonly ArgumentSlot<Field>[] = [
+    { name: 'name', at: 0 },
+    { name: 'target', at: 1 },
+];
+
+/**
+ * One layout per action: the prefix form puts the action's arguments directly
+ * after the action word, while the slash form reads the same fields by name.
+ * `import` takes the share code first, `remove` an index, and `load` treats the
+ * rest of the line as the playlist name, exactly as the standalone `load`
+ * command does.
+ */
+const COLLECTION_ARGUMENTS: ArgumentContract<Field> = {
+    action: { option: 'action', fallback: 'list' },
+    layouts: {
+        default: NAME,
+        list: [],
+        shares: [],
+        create: NAME,
+        delete: NAME,
+        view: NAME,
+        export: NAME,
+        share: NAME,
+        clear: NAME,
+        save: NAME,
+        import: [
+            { name: 'code', at: 0 },
+            { name: 'name', at: 1 },
+        ],
+        unshare: [{ name: 'code', at: 0 }],
+        add: NAME_AND_QUERY,
+        removesong: NAME_AND_QUERY,
+        remove: [
+            { name: 'name', at: 0 },
+            { name: 'index', at: 1, kind: 'integer' },
+        ],
+        rename: NAME_AND_TARGET,
+        copy: NAME_AND_TARGET,
+        clone: NAME_AND_TARGET,
+        merge: NAME_AND_TARGET,
+        load: [{ name: 'name', at: 'rest' }],
+    },
+};
 
 export default class Collection extends Command {
     public constructor(client: BootstrapClient) {
@@ -144,56 +201,16 @@ export default class Collection extends Command {
     }
 
     private read(ctx: Context): Request {
-        const request: Request = {
-            action: 'list',
-            name: '',
-            query: '',
-            target: '',
-            index: 0,
-            code: '',
+        const input = readArguments(ctx, ctx.args, COLLECTION_ARGUMENTS);
+        return {
+            action: input.action,
+            name: input.get('name'),
+            query: input.get('query'),
+            target: input.get('target'),
+            index: Number(input.get('index') || 0),
+            code: input.get('code'),
             authorId: ctx.author?.id ?? '',
         };
-        if (ctx.isInteraction && ctx.interaction) {
-            const interaction = ctx.interaction;
-            return {
-                ...request,
-                action: (interaction.options.getString('action') ?? 'list').toLowerCase(),
-                name: (interaction.options.getString('name') ?? '').trim(),
-                query: (interaction.options.getString('query') ?? '').trim(),
-                target: (interaction.options.getString('target') ?? '').trim(),
-                index: interaction.options.getInteger('index') ?? 0,
-                code: (interaction.options.getString('code') ?? '').trim(),
-            };
-        }
-
-        const args = ctx.args;
-        const action = (args[0] ?? 'list').trim().toLowerCase();
-        request.action = action;
-        if (action === 'import' || action === 'unshare') {
-            // Prefix import/unshare pass the code first, with no name slot.
-            request.code = (args[1] ?? '').trim();
-            request.name = action === 'import' ? (args[2] ?? '').trim() : '';
-            return request;
-        }
-        if (action === 'list' || action === 'shares') return request;
-
-        request.name = (args[1] ?? '').trim();
-        if (action === 'add' || action === 'removesong') {
-            // Everything after the collection name is the search query.
-            request.query = args.slice(2).join(' ').trim();
-        } else if (action === 'remove') {
-            request.index = Number(args[2] ?? 0);
-        } else if (
-            action === 'rename' ||
-            action === 'copy' ||
-            action === 'clone' ||
-            action === 'merge'
-        ) {
-            // Prefix puts the target immediately after the source name; the
-            // slash option order has two empty slots before it.
-            request.target = (args[2] ?? '').trim();
-        }
-        return request;
     }
 
     private async copyInto(

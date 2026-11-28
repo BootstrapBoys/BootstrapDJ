@@ -1,6 +1,7 @@
 import { ApplicationCommandOptionType, User } from 'discord.js';
 
 import { BootstrapClient, Command, Context } from '../../core/index.js';
+import { readUserOption } from '../../core/Context.js';
 import { tr } from '../../lib/i18nContext.js';
 
 const MAX_ROWS = 50;
@@ -45,12 +46,14 @@ export default class List extends Command {
     }
 
     private async target(client: BootstrapClient, ctx: Context): Promise<User | null> {
-        if (ctx.isInteraction && ctx.interaction) {
-            return ctx.interaction.options.getUser('user') ?? ctx.author;
-        }
-        const raw = ctx.args[0];
-        if (!raw) return ctx.author;
-        return await client.users.fetch(raw.replace(/[<@!>]/g, '')).catch(() => null);
+        const mentioned = await readUserOption(ctx, 'user', async () => {
+            const raw = ctx.args[0];
+            if (!raw) return ctx.author;
+            return await client.users.fetch(raw.replace(/[<@!>]/g, '')).catch(() => null);
+        });
+        // Slash without the option lists the caller's own playlists; a prefix
+        // mention that cannot be resolved lists nothing.
+        return mentioned ?? (ctx.isInteraction ? ctx.author : null);
     }
 
     public async run(client: BootstrapClient, ctx: Context): Promise<unknown> {

@@ -1,9 +1,35 @@
 import { ApplicationCommandOptionType, GuildMember, PermissionFlagsBits } from 'discord.js';
 
 import { BootstrapClient, Command, Context } from '../../core/index.js';
+import { type ArgumentContract, readArguments } from '../../lib/commandArguments.js';
 import { tr } from '../../lib/i18nContext.js';
 
 type Scope = 'server' | 'user';
+type Field = 'trigger' | 'expansion' | 'scope';
+
+/**
+ * `add` takes every word after the trigger as the expansion, except a trailing
+ * `server`/`user`, which selects the scope as it does after `remove` and
+ * `clear`. The slash form passes the scope as its own option, so an expansion
+ * ending in either word remains expressible there only.
+ */
+const MAPPINGS_ARGUMENTS: ArgumentContract<Field> = {
+    action: { option: 'action', fallback: 'list' },
+    layouts: {
+        default: [],
+        list: [],
+        clear: [{ name: 'scope', at: 0, lower: true }],
+        remove: [
+            { name: 'trigger', at: 0, lower: true },
+            { name: 'scope', at: 1, lower: true },
+        ],
+        add: [
+            { name: 'trigger', at: 0, lower: true },
+            { name: 'scope', at: { trailing: ['server', 'user'] }, lower: true },
+            { name: 'expansion', at: 'rest' },
+        ],
+    },
+};
 
 export default class Mappings extends Command {
     public constructor(client: BootstrapClient) {
@@ -70,40 +96,12 @@ export default class Mappings extends Command {
         trigger: string;
         expansion: string;
     } {
-        if (ctx.isInteraction && ctx.interaction) {
-            const scopeRaw = (ctx.interaction.options.getString('scope') ?? '').trim();
-            return {
-                action: (ctx.interaction.options.getString('action') ?? 'list').toLowerCase(),
-                scope: scopeRaw === 'user' ? 'user' : 'server',
-                trigger: (ctx.interaction.options.getString('trigger') ?? '').trim().toLowerCase(),
-                expansion: (ctx.interaction.options.getString('expansion') ?? '').trim(),
-            };
-        }
-
-        const args = ctx.args;
-        const action = (args[0] ?? 'list').trim().toLowerCase();
-        let scopeRaw = '';
-        let trigger = '';
-        let expansion = '';
-        if (action === 'clear') {
-            scopeRaw = args[1] ?? '';
-        } else if (action === 'remove') {
-            trigger = args[1] ?? '';
-            scopeRaw = args[2] ?? '';
-        } else if (action === 'add') {
-            trigger = args[1] ?? '';
-            // The expansion is every remaining word. A trailing server/user
-            // token is the scope; anything else is part of the command.
-            const words = args.slice(2);
-            const last = words[words.length - 1]?.toLowerCase();
-            if (last === 'server' || last === 'user') scopeRaw = words.pop() ?? '';
-            expansion = words.join(' ');
-        }
+        const input = readArguments(ctx, ctx.args, MAPPINGS_ARGUMENTS);
         return {
-            action,
-            scope: scopeRaw.trim().toLowerCase() === 'user' ? 'user' : 'server',
-            trigger: trigger.trim().toLowerCase(),
-            expansion: expansion.trim(),
+            action: input.action,
+            scope: input.get('scope') === 'user' ? 'user' : 'server',
+            trigger: input.get('trigger'),
+            expansion: input.get('expansion'),
         };
     }
 

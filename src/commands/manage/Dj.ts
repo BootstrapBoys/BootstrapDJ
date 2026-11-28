@@ -1,10 +1,18 @@
 import { APIRole, ApplicationCommandOptionType, Role } from 'discord.js';
 
 import { BootstrapClient, Command, Context } from '../../core/index.js';
+import { readRoleOption } from '../../core/Context.js';
+import { type ActionSpec, readAction } from '../../lib/commandArguments.js';
 import { tr } from '../../lib/i18nContext.js';
 
 type RoleLike = Role | APIRole | null;
 type Selection = { sub: string; role: RoleLike };
+
+/**
+ * The subcommand word is shared; the role stays a typed option, because the
+ * prefix form accepts a mention or a bare role id instead of a role value.
+ */
+const DJ_ACTION: ActionSpec = { subcommand: true, lower: false };
 
 export default class Dj extends Command {
     public constructor(client: BootstrapClient) {
@@ -68,18 +76,15 @@ export default class Dj extends Command {
     }
 
     private select(ctx: Context, args: string[]): Selection {
-        if (ctx.isInteraction && ctx.interaction) {
-            const sub = ctx.interaction.options.getSubcommand(false) ?? '';
-            const role =
-                sub === 'add' || sub === 'remove' ? ctx.interaction.options.getRole('role') : null;
-            return { sub, role };
-        }
-
-        const mentioned = ctx.message?.mentions.roles.first() ?? null;
-        const typed = args[1]
-            ? (ctx.guild?.roles.cache.get(args[1].replace(/[<@&>]/g, '')) ?? null)
-            : null;
-        return { sub: args[0] ?? '', role: mentioned ?? typed };
+        const sub = readAction(ctx, args, DJ_ACTION);
+        const role = readRoleOption(ctx, 'role', () => {
+            const mentioned = ctx.message?.mentions.roles.first() ?? null;
+            const typed = args[1]
+                ? (ctx.guild?.roles.cache.get(args[1].replace(/[<@&>]/g, '')) ?? null)
+                : null;
+            return mentioned ?? typed;
+        });
+        return { sub, role };
     }
 
     private copy(

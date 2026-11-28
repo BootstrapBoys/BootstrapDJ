@@ -1,6 +1,8 @@
 import { ApplicationCommandOptionType } from 'discord.js';
 
 import { BootstrapClient, Command, Context } from '../../core/index.js';
+import { readBooleanOption } from '../../core/Context.js';
+import { type ArgumentContract, readArguments } from '../../lib/commandArguments.js';
 import {
     AUTOPLAY_FIELDS,
     availableLanguages,
@@ -18,6 +20,20 @@ import {
 import { tr } from '../../lib/i18nContext.js';
 
 type Field = { key: string; value: string; reset: boolean };
+type ArgumentField = 'key' | 'value';
+
+/**
+ * The key is the first word and the value is everything after it; `reset` is a
+ * boolean option whose prefix form is the `reset` keyword in the key position.
+ */
+const SETTINGS_ARGUMENTS: ArgumentContract<ArgumentField> = {
+    layouts: {
+        default: [
+            { name: 'key', at: 0, lower: true },
+            { name: 'value', at: 'rest' },
+        ],
+    },
+};
 
 export default class Settings extends Command {
     public constructor(client: BootstrapClient) {
@@ -63,17 +79,11 @@ export default class Settings extends Command {
     }
 
     private read(ctx: Context, args: string[]): Field {
-        if (ctx.isInteraction && ctx.interaction) {
-            return {
-                key: (ctx.interaction.options.getString('key') ?? '').trim().toLowerCase(),
-                value: (ctx.interaction.options.getString('value') ?? '').trim(),
-                reset: ctx.interaction.options.getBoolean('reset') ?? false,
-            };
-        }
+        const input = readArguments(ctx, args, SETTINGS_ARGUMENTS);
         return {
-            key: (args[0] ?? '').trim().toLowerCase(),
-            value: args.slice(1).join(' ').trim(),
-            reset: (args[0] ?? '').toLowerCase() === 'reset',
+            key: input.get('key'),
+            value: input.get('value'),
+            reset: readBooleanOption(ctx, 'reset', () => input.get('key') === 'reset') ?? false,
         };
     }
 

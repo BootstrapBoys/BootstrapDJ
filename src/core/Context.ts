@@ -1,5 +1,6 @@
 import {
     APIInteractionGuildMember,
+    APIRole,
     Attachment,
     BaseMessageOptions,
     ChatInputCommandInteraction,
@@ -15,6 +16,7 @@ import {
     Message,
     PartialDMChannel,
     PartialGroupDMChannel,
+    Role,
     TextChannel,
     User,
     VoiceBasedChannel,
@@ -93,6 +95,28 @@ export function readAttachmentOption(
 ): Attachment | null {
     const interaction = ctx.interaction;
     if (interaction) return interaction.options.getAttachment(name);
+    return prefix();
+}
+
+/** A boolean option; the prefix resolver turns a keyword into the same flag. */
+export function readBooleanOption(
+    ctx: OptionContext,
+    name: string,
+    prefix: () => boolean | null = () => null
+): boolean | null {
+    const interaction = ctx.interaction;
+    if (interaction) return interaction.options.getBoolean(name);
+    return prefix();
+}
+
+/** A role option; the prefix resolver handles mentions and raw role ids. */
+export function readRoleOption(
+    ctx: OptionContext,
+    name: string,
+    prefix: () => Role | APIRole | null = () => null
+): Role | APIRole | null {
+    const interaction = ctx.interaction;
+    if (interaction) return interaction.options.getRole(name);
     return prefix();
 }
 

@@ -2,8 +2,21 @@ import { ApplicationCommandOptionType } from 'discord.js';
 
 import { BootstrapClient, Command, Context } from '../../core/index.js';
 import { trackKey } from '../../core/player/TrackIdentity.js';
+import { type ArgumentContract, readArguments } from '../../lib/commandArguments.js';
 import { tr } from '../../lib/i18nContext.js';
 import { resolveSearchEngine } from '../../lib/SearchEngine.js';
+
+type Field = 'playlist' | 'song';
+
+/** The playlist is one word; everything after it is the song to search for. */
+const REMOVE_SONG_ARGUMENTS: ArgumentContract<Field> = {
+    layouts: {
+        default: [
+            { name: 'playlist', at: 0 },
+            { name: 'song', at: 'rest' },
+        ],
+    },
+};
 
 export default class RemoveSong extends Command {
     public constructor(client: BootstrapClient) {
@@ -62,16 +75,9 @@ export default class RemoveSong extends Command {
         const author = ctx.author;
         if (!author) return;
 
-        const playlist = (
-            ctx.isInteraction && ctx.interaction
-                ? ctx.interaction.options.getString('playlist')
-                : args[0]
-        )?.trim();
-        const query = (
-            ctx.isInteraction && ctx.interaction
-                ? ctx.interaction.options.getString('song')
-                : args.slice(1).join(' ')
-        )?.trim();
+        const input = readArguments(ctx, args, REMOVE_SONG_ARGUMENTS);
+        const playlist = input.get('playlist');
+        const query = input.get('song');
 
         if (!playlist || !query) return await this.fail(client, ctx, this.copy(ctx, 'missing'));
 
