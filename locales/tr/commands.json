@@ -631,7 +631,7 @@
         "yes": "evet",
         "avatarShape": "Avatar şekli",
         "reset": "Profil sıfırlandı.",
-        "chooseField": "Renk, biyografi, gizlilik veya görünürlük seçin.",
+        "chooseField": "color, bio, privacy, visible, background, avatarshape, avatarborder veya servervisible seçin.",
         "hex": "`#ff8800` gibi bir hex renk kullanın.",
         "bioLimit": "Biyografiler 200 karakterle sınırlıdır.",
         "privacyValue": "Gizlilik `public` veya `private` olmalıdır.",

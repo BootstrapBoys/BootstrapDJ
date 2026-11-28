@@ -631,7 +631,7 @@
         "yes": "ya",
         "avatarShape": "Bentuk avatar",
         "reset": "Profil diatur ulang.",
-        "chooseField": "Pilih color, bio, privacy, atau visible.",
+        "chooseField": "Pilih color, bio, privacy, visible, background, avatarshape, avatarborder, atau servervisible.",
         "hex": "Gunakan warna heksadesimal seperti `#ff8800`.",
         "bioLimit": "Bio dibatasi 200 karakter.",
         "privacyValue": "Privasi harus `public` atau `private`.",

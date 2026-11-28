@@ -631,7 +631,7 @@
         "yes": "tak",
         "avatarShape": "Kształt awatara",
         "reset": "Profil zresetowany.",
-        "chooseField": "Wybierz kolor, opis, prywatność lub widoczność.",
+        "chooseField": "Wybierz color, bio, privacy, visible, background, avatarshape, avatarborder lub servervisible.",
         "hex": "Użyj koloru w formacie hex, np. `#ff8800`.",
         "bioLimit": "Opis może mieć maksymalnie 200 znaków.",
         "privacyValue": "Prywatność musi mieć wartość `public` lub `private`.",

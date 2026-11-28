@@ -634,7 +634,7 @@
         "yes": "はい",
         "avatarShape": "アバターの形状",
         "reset": "プロフィールをリセットしました。",
-        "chooseField": "color、bio、privacy、visible のいずれかを指定してください。",
+        "chooseField": "color、bio、privacy、visible、background、avatarshape、avatarborder、servervisible のいずれかを指定してください。",
         "hex": "`#ff8800` のような 16 進カラーを使用してください。",
         "bioLimit": "自己紹介は 200 文字までです。",
         "privacyValue": "プライバシーは `public` または `private` である必要があります。",

@@ -631,7 +631,7 @@
         "yes": "да",
         "avatarShape": "Форма аватара",
         "reset": "Профиль сброшен.",
-        "chooseField": "Выбери color, bio, privacy или visible.",
+        "chooseField": "Выбери color, bio, privacy, visible, background, avatarshape, avatarborder или servervisible.",
         "hex": "Используй hex-цвет, например `#ff8800`.",
         "bioLimit": "Описание ограничено 200 символами.",
         "privacyValue": "Приватность должна быть `public` или `private`.",

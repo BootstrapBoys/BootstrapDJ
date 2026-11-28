@@ -631,7 +631,7 @@
         "yes": "是",
         "avatarShape": "頭像形狀",
         "reset": "個人檔案已重設。",
-        "chooseField": "請選擇 color、bio、privacy 或 visible。",
+        "chooseField": "請選擇 color、bio、privacy、visible、background、avatarshape、avatarborder 或 servervisible。",
         "hex": "請使用十六進位色碼，例如 `#ff8800`。",
         "bioLimit": "個人簡介上限為 200 個字元。",
         "privacyValue": "隱私設定必須為 `public` 或 `private`。",

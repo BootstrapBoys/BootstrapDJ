@@ -634,7 +634,7 @@
         "yes": "是",
         "avatarShape": "头像形状",
         "reset": "资料已重置。",
-        "chooseField": "请选择 color、bio、privacy 或 visible。",
+        "chooseField": "请选择 color、bio、privacy、visible、background、avatarshape、avatarborder 或 servervisible。",
         "hex": "请使用十六进制颜色，例如 `#ff8800`。",
         "bioLimit": "简介最多 200 个字符。",
         "privacyValue": "隐私设置必须为 `public` 或 `private`。",

@@ -631,7 +631,7 @@
         "yes": "yes",
         "avatarShape": "Avatar shape",
         "reset": "Profile reset.",
-        "chooseField": "Choose color, bio, privacy, or visible.",
+        "chooseField": "Choose color, bio, privacy, visible, background, avatarshape, avatarborder, or servervisible.",
         "hex": "Use a hex color such as `#ff8800`.",
         "bioLimit": "Bios are limited to 200 characters.",
         "privacyValue": "Privacy must be `public` or `private`.",

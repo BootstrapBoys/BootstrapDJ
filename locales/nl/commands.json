@@ -631,7 +631,7 @@
         "yes": "ja",
         "avatarShape": "Avatarvorm",
         "reset": "Profiel gereset.",
-        "chooseField": "Kies color, bio, privacy of visible.",
+        "chooseField": "Kies color, bio, privacy, visible, background, avatarshape, avatarborder of servervisible.",
         "hex": "Gebruik een hexkleur zoals `#ff8800`.",
         "bioLimit": "Bio's zijn beperkt tot 200 tekens.",
         "privacyValue": "Privacy moet `public` of `private` zijn.",

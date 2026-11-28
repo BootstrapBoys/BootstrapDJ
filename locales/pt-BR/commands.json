@@ -631,7 +631,7 @@
         "yes": "sim",
         "avatarShape": "Forma do avatar",
         "reset": "Perfil redefinido.",
-        "chooseField": "Escolha color, bio, privacy ou visible.",
+        "chooseField": "Escolha color, bio, privacy, visible, background, avatarshape, avatarborder ou servervisible.",
         "hex": "Use uma cor hexadecimal, como `#ff8800`.",
         "bioLimit": "As bios são limitadas a 200 caracteres.",
         "privacyValue": "A privacidade deve ser `public` ou `private`.",
