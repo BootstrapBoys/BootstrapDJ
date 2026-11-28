@@ -120,6 +120,40 @@ export function hasTranslation(key: string, language: string = DEFAULT_LANGUAGE)
     return i18next.exists(key, { lng: resolveLanguage(language) });
 }
 
+type CatalogNode = { [key: string]: string | CatalogNode };
+
+function isCatalogNode(value: unknown): value is CatalogNode {
+    return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function collectCatalogKeys(node: CatalogNode, prefix: string, keys: string[]): void {
+    for (const [key, child] of Object.entries(node)) {
+        // Underscore-prefixed entries (`_meta`) annotate the catalog, they are not copy.
+        if (key.startsWith('_')) continue;
+        const path = prefix ? `${prefix}.${key}` : key;
+        if (isCatalogNode(child)) collectCatalogKeys(child, path, keys);
+        else keys.push(path);
+    }
+}
+
+/**
+ * Leaf keys of a shipped catalog namespace, optionally rooted at a subtree.
+ * A surface that mirrors a whole namespace (the dashboard's copy payload)
+ * derives its key list here, so adding a string is a locale-file change alone.
+ */
+export function catalogKeys(namespace: string, root = ''): string[] {
+    let node: unknown = loaded.resources[DEFAULT_LANGUAGE]?.[namespace];
+    for (const part of root.split('.')) {
+        if (!part) continue;
+        if (!isCatalogNode(node)) return [];
+        node = node[part];
+    }
+    if (!isCatalogNode(node)) return [];
+    const keys: string[] = [];
+    collectCatalogKeys(node, '', keys);
+    return keys;
+}
+
 /** Native names for language pickers; do not translate another language's name. */
 const LANGUAGE_NAMES: Record<string, string> = {
     de: 'Deutsch',
