@@ -63,10 +63,8 @@ export default defineMusicCommand({
             return await replyOk(client, ctx, tr(ctx, 'commands:core.autoplayDisabled'));
         }
 
-        let player = existing;
-        if (!player || player.isStale) {
-            player = await client.queue.create(guild, ctx.voiceChannel, ctx.channel);
-        }
+        const player =
+            existing ?? (await client.queue.create(guild, ctx.voiceChannel, ctx.channel));
 
         if (seeds.length > 0) {
             const picked = await player.seedFrom(seeds);

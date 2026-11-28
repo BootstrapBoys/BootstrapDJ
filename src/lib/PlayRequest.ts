@@ -4,6 +4,7 @@ import { LoadType } from 'shoukaku';
 
 import { checkTrack, getPlayLimits } from './PlayLimits.js';
 import { tr } from './i18nContext.js';
+import { resolvePlayer } from './PlayerResolver.js';
 import { rejectBlacklistedRequester } from './SongBlacklist.js';
 import { resolveSearchEngine } from './SearchEngine.js';
 
@@ -32,7 +33,6 @@ export async function runPlayRequest(
         .catch(() => ({}));
     const dashboardPriority = (guildSettings.dashboardvoicepriority ?? 'true') !== 'false';
 
-    let player = client.queue.get(guild.id);
     const vc = ctx.voiceChannel;
     if (!client.queue.hasNode) {
         await ctx.sendMessage({
@@ -42,6 +42,12 @@ export async function runPlayRequest(
         });
         return;
     }
+    let player = await resolvePlayer(
+        client,
+        guild.id,
+        vc,
+        guild.channels?.cache?.get(ctx.channelId) ?? null
+    );
 
     const limits = await getPlayLimits(client, guild.id);
     const searchEngine = await resolveSearchEngine(client, ctx, guildSettings);
@@ -108,7 +114,7 @@ export async function runPlayRequest(
         await player.destroyAndWait();
         player = undefined;
     }
-    if (!player || player.isStale) player = await client.queue.create(guild, vc, ctx.channel);
+    if (!player) player = await client.queue.create(guild, vc, ctx.channel);
     if (player.dashboardMode) player.dashboardMode = false;
 
     switch (res.loadType) {

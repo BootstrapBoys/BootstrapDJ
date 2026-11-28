@@ -45,9 +45,8 @@ export default defineMusicCommand({
             });
         }
 
-        let player = existing;
-        if (!player || player.isStale)
-            player = await client.queue.create(guild, ctx.voiceChannel, ctx.channel);
+        const player =
+            existing ?? (await client.queue.create(guild, ctx.voiceChannel, ctx.channel));
 
         const res = await client.queue.search(query, await resolveSearchEngine(client, ctx));
         if (!res) {

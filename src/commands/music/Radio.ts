@@ -80,9 +80,8 @@ export default defineMusicCommand({
                 ],
             });
         }
-        let player = existing;
-        if (!player || player.isStale)
-            player = await client.queue.create(guild, ctx.voiceChannel, ctx.channel);
+        const player =
+            existing ?? (await client.queue.create(guild, ctx.voiceChannel, ctx.channel));
         const res = await client.queue.search(station.url_resolved);
         if (!res || res.loadType !== LoadType.TRACK) {
             return await ctx.sendMessage({

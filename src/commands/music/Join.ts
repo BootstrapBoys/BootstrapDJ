@@ -23,7 +23,7 @@ export default defineMusicCommand({
         const guild = ctx.guild;
         if (!guild) return;
 
-        if (player && !player.isStale) {
+        if (player) {
             return await replyOk(
                 client,
                 ctx,
@@ -33,12 +33,7 @@ export default defineMusicCommand({
             );
         }
 
-        const created = await client.queue.create(
-            guild,
-            ctx.voiceChannel,
-            ctx.channel,
-            client.shoukaku.options.nodeResolver(client.shoukaku.nodes)
-        );
+        const created = await client.queue.create(guild, ctx.voiceChannel, ctx.channel);
         return await replyOk(
             client,
             ctx,

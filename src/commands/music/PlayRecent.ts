@@ -32,9 +32,8 @@ export default defineMusicCommand({
         const guild = ctx.guild;
         const author = ctx.author;
         if (!guild || !author) return;
-        let player = existing;
         const vc = ctx.voiceChannel;
-        if (!player || player.isStale) player = await client.queue.create(guild, vc, ctx.channel);
+        const player = existing ?? (await client.queue.create(guild, vc, ctx.channel));
         const count = Math.min(20, Math.max(1, Number(args[0]) || 5));
         // Fetch one extra row because the currently playing track is recorded
         // as recent when it starts, but should not be re-queued behind itself.
