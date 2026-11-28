@@ -16,7 +16,7 @@ import { Event } from '../../core/index.js';
 import { loudnessOf, volumeForLoudness } from '../../lib/Loudness.js';
 import { translate } from '../../lib/i18n.js';
 import { trackStart } from '../../lib/SetupSystem.js';
-import { clearVoteSkip } from '../../commands/music/VoteSkip.js';
+import { clearVoteSkip } from '../../lib/GuildPlaybackState.js';
 
 type DjInteraction = ButtonInteraction<'cached'> | AnySelectMenuInteraction<'cached'>;
 

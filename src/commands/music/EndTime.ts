@@ -1,52 +1,13 @@
 import { ApplicationCommandOptionType } from 'discord.js';
-import type { Player } from 'shoukaku';
 
+import { cancelEndTime, scheduleEndTime } from '../../lib/GuildPlaybackState.js';
 import { defineMusicCommand } from '../../lib/musicCommand.js';
 import { tr } from '../../lib/i18nContext.js';
 import { parseTime } from '../../lib/QueueTools.js';
 
-interface PendingEndTime {
-    timer: NodeJS.Timeout;
-    player: Player;
-    listener: () => void;
-}
-
-/** One pending stop-at per guild; a new /endtime replaces the old one. */
-const pending = new Map<string, PendingEndTime>();
-
-/** Drop the guild's pending stop-at timer and its player listener. */
-export function cancelEndTime(guildId: string): void {
-    const entry = pending.get(guildId);
-    if (!entry) return;
-    pending.delete(guildId);
-    clearTimeout(entry.timer);
-    entry.player.off('end', entry.listener);
-}
-
-/** Arm the single stop-at timer; a prior timer/listener is always removed. */
-export function scheduleEndTime(
-    guildId: string,
-    player: Player,
-    delayMs: number,
-    onElapsed: () => void
-): void {
-    cancelEndTime(guildId);
-    const listener = (): void => {
-        clearTimeout(timer);
-        pending.delete(guildId);
-    };
-    const timer = setTimeout(
-        () => {
-            pending.delete(guildId);
-            player.off('end', listener);
-            onElapsed();
-        },
-        Math.max(0, delayMs)
-    );
-    timer.unref();
-    player.once('end', listener);
-    pending.set(guildId, { timer, player, listener });
-}
+// The timer state lives in GuildPlaybackState so the player lifecycle does not
+// import this command; the exports stay for the module's existing API.
+export { cancelEndTime, scheduleEndTime };
 
 export default defineMusicCommand({
     name: 'endtime',

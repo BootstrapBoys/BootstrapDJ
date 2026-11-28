@@ -1,16 +1,12 @@
 import { ChannelType } from 'discord.js';
 
+import { clearVoteSkip, voteSkipFor } from '../../lib/GuildPlaybackState.js';
 import { defineMusicCommand } from '../../lib/musicCommand.js';
 import { tr } from '../../lib/i18nContext.js';
 
-type Vote = { key: string; voters: Set<string> };
-
-const votes = new Map<string, Vote>();
-
-/** A new track or a replaced player invalidates every vote cast on the old one. */
-export function clearVoteSkip(guildId: string): void {
-    votes.delete(guildId);
-}
+// The vote state lives in GuildPlaybackState so the player lifecycle does not
+// import this command; the export stays for the module's existing API.
+export { clearVoteSkip };
 
 export default defineMusicCommand({
     name: 'voteskip',
@@ -55,14 +51,10 @@ export default defineMusicCommand({
         const percent = Math.min(100, Math.max(1, Number(settings.voteskippercent) || 50));
         const needed = Math.max(1, Math.ceil((listeners * percent) / 100));
         const key = current.info.uri ?? current.encoded;
-        let vote = votes.get(guild.id);
-        if (!vote || vote.key !== key) {
-            vote = { key, voters: new Set() };
-            votes.set(guild.id, vote);
-        }
+        const vote = voteSkipFor(guild.id, key);
         vote.voters.add(author.id);
         if (vote.voters.size >= needed) {
-            votes.delete(guild.id);
+            clearVoteSkip(guild.id);
             await player.skip();
             return await ctx.sendMessage({
                 embeds: [
