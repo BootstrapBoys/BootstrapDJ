@@ -1693,7 +1693,7 @@ export const BROWSER_SCRIPT = String.raw`
                     'track-meta',
                     (track.author || copy('playlists.unknownArtist', 'Unknown artist')) +
                         ' · ' +
-                        formatDuration(track.duration) +
+                        formatClock(track.duration) +
                         (track.source ? ' · ' + track.source : '')
                 );
                 main.appendChild(meta);
