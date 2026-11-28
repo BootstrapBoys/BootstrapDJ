@@ -148,7 +148,7 @@ export default class Context {
     }
 
     /** Acknowledge before slow work so Discord's three-second deadline is met. */
-    public async defer(ephemeral: boolean = false): Promise<void> {
+    public async defer(ephemeral: boolean = this.ephemeral): Promise<void> {
         if (!this.interaction || this.interaction.deferred || this.interaction.replied) return;
         await this.interaction.deferReply({ ephemeral });
     }

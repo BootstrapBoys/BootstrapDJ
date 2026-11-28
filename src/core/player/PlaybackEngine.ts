@@ -298,6 +298,9 @@ export class PlaybackEngine {
         this.state.autoplay = false;
         this.state.seed = null;
         this.state.seeds = [];
+        this.state.paused = false;
+        this.state.pauseWhenEmpty = false;
+        this.state.paused247 = false;
         this.state.stopped = true;
         void this.ports.sessions.remove(this.guildId);
         this.callPlayer('stop', () => this.ports.player.stop());

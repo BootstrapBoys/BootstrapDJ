@@ -187,11 +187,16 @@ export default class TrackStart extends Event {
         void dispatcher.ensureLookahead().catch(() => {});
 
         const guild = this.client.guilds.cache.get(player.guildId);
-        const channel = guild?.channels.cache.get(dispatcher.channelId);
-        if (!guild || !channel?.isTextBased()) return;
+        if (!guild) return;
 
+        // History and presence do not depend on the request channel. Keeping
+        // them behind the channel guard silenced recording for the life of the
+        // dispatcher when that channel was deleted or uncached.
         await recordRecentPlay(this.client, dispatcher, track);
         this.client.utils.updateStatus(this.client, guild.id);
+
+        const channel = guild.channels.cache.get(dispatcher.channelId);
+        if (!channel?.isTextBased()) return;
 
         const settings = await this.client.db.getGuildSettings(guild.id);
         const language = settings.language ?? this.client.config.defaultLanguage;

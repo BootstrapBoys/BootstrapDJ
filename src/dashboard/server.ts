@@ -470,7 +470,10 @@ export async function route(
         sendJson(res, 200, {
             ...data,
             permissions: access,
-            settings: access.settings ? await host.settings(guildId) : {},
+            // initialState already carries the schema defaults; replacing them
+            // with {} for a read-only viewer dropped the dashboard language
+            // back to en-US and blanked the settings form.
+            ...(access.settings ? { settings: await host.settings(guildId) } : {}),
             audio: { available: audioTarget !== null, canListen: access.listen },
         });
         return;

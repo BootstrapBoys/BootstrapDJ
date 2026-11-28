@@ -11,6 +11,9 @@ import Prefix from '../dist/commands/manage/Prefix.js';
 import Move from '../dist/commands/music/Move.js';
 import Profile from '../dist/commands/tools/Profile.js';
 import Requested from '../dist/commands/music/Requested.js';
+import Sort from '../dist/commands/music/Sort.js';
+import AutoplayConfig from '../dist/commands/manage/AutoplayConfig.js';
+import { parseFlagArgs } from '../dist/lib/flagArgs.js';
 
 const fakeClient = { config: {}, logger: {} };
 const embedClient = () => ({
@@ -269,4 +272,103 @@ test('an unknown prefix subcommand is reported instead of silently ignored', asy
     await new Prefix(fakeClient).run(client, ctx, ctx.args);
 
     assert.match(sent.embeds[0].data.description, /prefix set/);
+});
+
+test('parseFlagArgs keeps documented key:value flags and the words after them', () => {
+    const sort = parseFlagArgs(['by:title', 'order:asc'], ['by', 'order']);
+    assert.equal(sort.values.get('by'), 'title');
+    assert.equal(sort.values.get('order'), 'asc');
+    assert.equal(sort.rest, '');
+
+    const seeds = parseFlagArgs(['seeds:NF,', 'Hotel', 'Books'], ['source', 'seeds', 'reset']);
+    assert.equal(seeds.values.get('seeds'), 'NF,');
+    assert.equal(seeds.rest, 'Hotel Books');
+
+    assert.equal(parseFlagArgs(['title', 'desc'], ['by', 'order']).values.size, 0);
+});
+
+test('sort accepts its documented by:/order: prefix form', async () => {
+    const queue = ['b', 'c', 'a'].map(title => ({ info: { title } }));
+    const player = { current: { info: { title: 'current' } }, queue, persist: async () => {} };
+    const client = { ...embedClient(), queue: { get: () => player } };
+
+    await new Sort(client).run(client, prefixCtx(['by:title', 'order:asc']), [
+        'by:title',
+        'order:asc',
+    ]);
+
+    assert.deepEqual(
+        player.queue.map(track => track.info.title),
+        ['a', 'b', 'c']
+    );
+});
+
+test('sort still accepts the bare positional form', async () => {
+    const queue = ['b', 'c', 'a'].map(title => ({ info: { title } }));
+    const player = { current: { info: { title: 'current' } }, queue, persist: async () => {} };
+    const client = { ...embedClient(), queue: { get: () => player } };
+
+    await new Sort(client).run(client, prefixCtx(['title', 'desc']), ['title', 'desc']);
+
+    assert.deepEqual(
+        player.queue.map(track => track.info.title),
+        ['c', 'b', 'a']
+    );
+});
+
+function autoplayClient() {
+    const calls = { set: [], deleted: 0 };
+    const client = {
+        ...embedClient(),
+        config: {
+            prefixSearchEngine: 'ytsearch',
+            searchEngine: 'ytsearch',
+            autoplaySeeds: [],
+            autoplaySeed: '',
+            autoplayChart: false,
+        },
+        db: {
+            getAutoplaySetting: async () => null,
+            setAutoplaySetting: async (_guildId, value) => {
+                calls.set.push(value);
+            },
+            deleteAutoplaySetting: async () => {
+                calls.deleted += 1;
+            },
+            getRoles: async () => [],
+        },
+    };
+    return { client, calls };
+}
+
+test('autoplayconfig source:chart sets the source instead of persisting the flag as a seed', async () => {
+    const { client, calls } = autoplayClient();
+
+    await new AutoplayConfig(client).run(client, prefixCtx(['source:chart']), ['source:chart']);
+
+    assert.equal(calls.set.length, 1);
+    assert.equal(calls.set[0].source, 'chart');
+});
+
+test('autoplayconfig reset:true removes the override', async () => {
+    const { client, calls } = autoplayClient();
+
+    await new AutoplayConfig(client).run(client, prefixCtx(['reset:true']), ['reset:true']);
+
+    assert.equal(calls.deleted, 1);
+    assert.equal(calls.set.length, 0);
+});
+
+test('autoplayconfig seeds: keeps the words after the flag', async () => {
+    const { client, calls } = autoplayClient();
+
+    await new AutoplayConfig(client).run(client, prefixCtx(['seeds:NF,', 'Hotel', 'Books']), [
+        'seeds:NF,',
+        'Hotel',
+        'Books',
+    ]);
+
+    assert.equal(calls.set.length, 1);
+    assert.equal(calls.set[0].source, 'curated');
+    assert.equal(calls.set[0].seeds, 'NF, Hotel Books');
 });

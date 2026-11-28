@@ -1,6 +1,7 @@
 import { ApplicationCommandOptionType } from 'discord.js';
 
 import { BootstrapClient, Command, Context } from '../../core/index.js';
+import { parseFlagArgs } from '../../lib/flagArgs.js';
 import { tr } from '../../lib/i18nContext.js';
 import { SortDirection, SortField, sortQueue } from '../../lib/QueueTools.js';
 
@@ -65,11 +66,15 @@ export default class Sort extends Command {
                 ],
             });
         }
-        const field = (ctx.isInteraction ? ctx.interaction?.options.getString('by') : args[0]) as
-            SortField | undefined;
+        const flags = parseFlagArgs(args, ['by', 'order']);
+        const field = (
+            ctx.isInteraction
+                ? ctx.interaction?.options.getString('by')
+                : flags.values.get('by') || args[0]
+        ) as SortField | undefined;
         const direction = ((ctx.isInteraction
             ? ctx.interaction?.options.getString('order')
-            : args[1]) ?? 'asc') as SortDirection;
+            : flags.values.get('order') || args[1]) ?? 'asc') as SortDirection;
         if (!field || !['title', 'author', 'duration', 'requester'].includes(field)) {
             return await ctx.sendMessage({
                 embeds: [

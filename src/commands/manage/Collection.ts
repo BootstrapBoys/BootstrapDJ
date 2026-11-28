@@ -289,7 +289,7 @@ export default class Collection extends Command {
             return await this.fail(client, ctx, this.copy(ctx, 'nameExists'));
         }
         await client.db.createPlaylist(request.authorId, destination);
-        const copied = await this.copyInto(client, request.authorId, share.name, destination);
+        const copied = await this.copyInto(client, share.ownerId, share.name, destination);
         return await this.note(
             client,
             ctx,
