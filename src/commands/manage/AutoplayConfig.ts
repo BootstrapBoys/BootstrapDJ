@@ -1,4 +1,4 @@
-import { ApplicationCommandOptionType, GuildMember, PermissionFlagsBits } from 'discord.js';
+import { GuildMember, PermissionFlagsBits } from 'discord.js';
 
 import { BootstrapClient, Command, Context } from '../../core/index.js';
 import type { AutoplaySource } from '../../lib/SettingsSchema.js';
@@ -39,32 +39,6 @@ export default class AutoplayConfig extends Command {
                 user: [],
             },
             slashCommand: false,
-            options: [
-                {
-                    name: 'source',
-                    description: 'Cold-start seed source',
-                    type: ApplicationCommandOptionType.String,
-                    required: false,
-                    choices: [
-                        { name: 'Deezer chart', value: 'chart' },
-                        { name: 'Curated seed list', value: 'curated' },
-                        { name: 'Legacy AUTOPLAY_SEED', value: 'legacy' },
-                    ],
-                },
-                {
-                    name: 'seeds',
-                    description: 'Curated seeds, comma-separated (sets source to curated)',
-                    type: ApplicationCommandOptionType.String,
-                    required: false,
-                    maxLength: 500,
-                },
-                {
-                    name: 'reset',
-                    description: 'Remove the guild override and use environment defaults',
-                    type: ApplicationCommandOptionType.Boolean,
-                    required: false,
-                },
-            ],
         });
     }
 
@@ -97,16 +71,7 @@ export default class AutoplayConfig extends Command {
         return member.roles.cache.some(role => configured.has(role.id));
     }
 
-    private readInput(ctx: Context, args: string[]): Input {
-        if (ctx.isInteraction && ctx.interaction) {
-            const raw = ctx.interaction.options.getString('source');
-            return {
-                source: raw && isAutoplaySource(raw) ? raw : undefined,
-                seeds: ctx.interaction.options.getString('seeds')?.trim() || undefined,
-                reset: ctx.interaction.options.getBoolean('reset') ?? false,
-            };
-        }
-
+    private readInput(args: string[]): Input {
         const first = (args[0] ?? '').toLowerCase();
         const { values, rest } = parseFlagArgs(args, ['source', 'seeds', 'reset']);
         if (first === 'reset' || /^(true|1|yes)$/i.test(values.get('reset') ?? '')) {
@@ -189,12 +154,7 @@ export default class AutoplayConfig extends Command {
         }
 
         const setting = await client.db.getAutoplaySetting(guild.id).catch(() => null);
-        const input = this.readInput(ctx, args);
-
-        if (ctx.isInteraction && input.source === undefined) {
-            const raw = ctx.interaction?.options.getString('source');
-            if (raw) return await this.fail(client, ctx, this.copy(ctx, 'invalidSource'));
-        }
+        const input = this.readInput(args);
 
         if (input.reset) {
             await client.db.deleteAutoplaySetting(guild.id);
