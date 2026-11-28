@@ -40,7 +40,19 @@ export default class Top extends Command {
     public async run(client: BootstrapClient, ctx: Context, args: string[]): Promise<unknown> {
         const query = args.join(' ').trim() || 'top hits';
         const res = await client.queue.search(query, await resolveSearchEngine(client, ctx));
-        if (!res || res.loadType !== LoadType.SEARCH) {
+        if (!res) {
+            return await ctx.sendMessage({
+                embeds: [
+                    client
+                        .embed()
+                        .setColor(client.color.red)
+                        .setDescription(
+                            tr(ctx, client.queue.hasNode ? 'errors:searchFailed' : 'errors:noNode')
+                        ),
+                ],
+            });
+        }
+        if (res.loadType !== LoadType.SEARCH) {
             return await ctx.sendMessage({
                 embeds: [
                     client

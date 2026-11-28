@@ -60,7 +60,9 @@ export default class PlayLeave extends Command {
                     client
                         .embed()
                         .setColor(client.color.red)
-                        .setDescription(tr(ctx, 'longtail:music.playleave.noResults')),
+                        .setDescription(
+                            tr(ctx, client.queue.hasNode ? 'errors:searchFailed' : 'errors:noNode')
+                        ),
                 ],
             });
         }

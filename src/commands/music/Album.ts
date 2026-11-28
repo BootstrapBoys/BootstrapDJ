@@ -52,6 +52,18 @@ export default class Album extends Command {
             `album ${query}`,
             await resolveSearchEngine(client, ctx)
         );
+        if (!res) {
+            return await ctx.sendMessage({
+                embeds: [
+                    client
+                        .embed()
+                        .setColor(client.color.red)
+                        .setDescription(
+                            tr(ctx, client.queue.hasNode ? 'errors:searchFailed' : 'errors:noNode')
+                        ),
+                ],
+            });
+        }
         const track = client.utils.firstTrack(res);
         if (!track) {
             return await ctx.sendMessage({

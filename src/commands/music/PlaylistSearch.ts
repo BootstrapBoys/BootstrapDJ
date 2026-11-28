@@ -56,7 +56,9 @@ export default class PlaylistSearch extends Command {
                     client
                         .embed()
                         .setColor(client.color.red)
-                        .setDescription(tr(ctx, 'longtail:music.playlistsearch.noResults')),
+                        .setDescription(
+                            tr(ctx, client.queue.hasNode ? 'errors:searchFailed' : 'errors:noNode')
+                        ),
                 ],
             });
         }

@@ -67,7 +67,9 @@ export default class PlaySelect extends Command {
                     client
                         .embed()
                         .setColor(client.color.red)
-                        .setDescription(tr(ctx, 'longtail:music.playselect.noResults')),
+                        .setDescription(
+                            tr(ctx, client.queue.hasNode ? 'errors:searchFailed' : 'errors:noNode')
+                        ),
                 ],
             });
         }
