@@ -1,8 +1,10 @@
 import type { Channel, Guild, User } from 'discord.js';
+import type { Track } from 'shoukaku';
 
+import type Dispatcher from '../core/Dispatcher.js';
 import type { Song } from '../core/Dispatcher.js';
 import type { BootstrapClient } from '../core/index.js';
-import { getPlayLimits, queueHasRoom } from './PlayLimits.js';
+import { getPlayLimits, type PlayLimits, queueHasRoom } from './PlayLimits.js';
 import { parsePlaylistRow } from './PlaylistRows.js';
 
 export type PlaylistQueueResult = {
@@ -11,6 +13,33 @@ export type PlaylistQueueResult = {
     /** Rows or entries dropped: malformed payload, or no room left. */
     skipped: number;
 };
+
+/**
+ * Build, admit and queue already-selected playlist tracks, in order. Callers own
+ * where the tracks came from and their preconditions; this owns the cap →
+ * enqueue → seed → play tail shared by stored loads and the dashboard.
+ */
+export async function enqueuePlaylistTracks(
+    player: Dispatcher,
+    requester: User,
+    tracks: readonly Track[],
+    limits: PlayLimits
+): Promise<PlaylistQueueResult> {
+    const queued: Song[] = [];
+    let skipped = 0;
+    for (const track of tracks) {
+        if (!queueHasRoom(player, limits)) {
+            skipped += 1;
+            continue;
+        }
+        const song = player.buildTrack(track, requester);
+        player.enqueue(song, false, false);
+        queued.push(song);
+    }
+    player.seedPlaylist(queued);
+    await player.isPlaying();
+    return { queued: queued.length, skipped };
+}
 
 /**
  * Queue every track stored in a playlist's rows, in order.
@@ -34,7 +63,7 @@ export async function enqueueStoredPlaylist(
     if (!player || player.isStale) player = await client.queue.create(guild, voice, textChannel);
     const limits = await getPlayLimits(client, guild.id);
 
-    const queued: Song[] = [];
+    const tracks: Track[] = [];
     let skipped = 0;
     for (const row of rows) {
         const entries = parsePlaylistRow(row.track);
@@ -42,18 +71,9 @@ export async function enqueueStoredPlaylist(
             skipped += 1;
             continue;
         }
-        for (const entry of entries) {
-            if (!queueHasRoom(player, limits)) {
-                skipped += 1;
-                continue;
-            }
-            const song = player.buildTrack(entry, requester);
-            player.enqueue(song, false, false);
-            queued.push(song);
-        }
+        tracks.push(...entries);
     }
 
-    player.seedPlaylist(queued);
-    await player.isPlaying();
-    return { queued: queued.length, skipped };
+    const queued = await enqueuePlaylistTracks(player, requester, tracks, limits);
+    return { queued: queued.queued, skipped: skipped + queued.skipped };
 }

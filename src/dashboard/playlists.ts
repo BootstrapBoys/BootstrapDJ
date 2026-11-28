@@ -1,9 +1,11 @@
 import type { Track } from 'shoukaku';
 import { LoadType } from 'shoukaku';
 
-import type { BootstrapClient, Song } from '../core/index.js';
+import type { BootstrapClient } from '../core/index.js';
 import { trackKey } from '../core/player/TrackIdentity.js';
-import { getPlayLimits, queueHasRoom } from '../lib/PlayLimits.js';
+import { getPlayLimits } from '../lib/PlayLimits.js';
+import { enqueuePlaylistTracks } from '../lib/PlaylistQueue.js';
+import { parsePlaylistRow } from '../lib/PlaylistRows.js';
 import { resolveGuildSearchEngine } from '../lib/SearchEngine.js';
 import { blacklistText, getSongBlacklistEntry } from '../lib/SongBlacklist.js';
 import { scheduleDashboardCleanupFromSettings } from './cleanup.js';
@@ -37,15 +39,6 @@ function nameError(name: string): PlaylistMutationResult | null {
     return null;
 }
 
-function storedTracks(row: StoredRow): unknown[] | null {
-    try {
-        const parsed: unknown = JSON.parse(row.track);
-        return Array.isArray(parsed) ? parsed : [parsed];
-    } catch {
-        return null;
-    }
-}
-
 function isTrack(value: unknown): value is Track {
     if (typeof value !== 'object' || value === null) return false;
     const record = value as Record<string, unknown>;
@@ -55,9 +48,7 @@ function isTrack(value: unknown): value is Track {
 }
 
 function firstTrack(row: StoredRow): Track | null {
-    const entries = storedTracks(row);
-    if (!entries) return null;
-    return entries.find(isTrack) ?? null;
+    return parsePlaylistRow(row.track)?.find(isTrack) ?? null;
 }
 
 function keyOf(row: StoredRow, track: Track): string {
@@ -269,7 +260,7 @@ export async function loadPlaylist(
     const candidates: Track[] = [];
     let skipped = 0;
     for (const row of rows) {
-        const entries = storedTracks(row);
+        const entries = parsePlaylistRow(row.track);
         if (!entries) {
             skipped += 1;
             continue;
@@ -286,21 +277,14 @@ export async function loadPlaylist(
     // Shuffle only this request's in-memory candidates. The saved Song.position
     // order is never rewritten, so a normal load still restores the authored order.
     const ordered = shuffle ? shufflePlaylistEntries(candidates) : candidates;
-    const queued: Song[] = [];
-    for (const entry of ordered) {
-        if (!queueHasRoom(player, limits)) {
-            skipped += 1;
-            continue;
-        }
-        const song = player.buildTrack(entry, requester);
-        player.enqueue(song, false, false);
-        queued.push(song);
-    }
-
-    player.seedPlaylist(queued);
-    await player.isPlaying();
+    const queued = await enqueuePlaylistTracks(player, requester, ordered, limits);
     void scheduleDashboardCleanupFromSettings(client, guildId);
-    return { ok: true, queued: queued.length, skipped, shuffled: shuffle && queued.length > 1 };
+    return {
+        ok: true,
+        queued: queued.queued,
+        skipped: skipped + queued.skipped,
+        shuffled: shuffle && queued.queued > 1,
+    };
 }
 
 /** Fisher-Yates over a copy; exported so tests can prove the shuffle path. */

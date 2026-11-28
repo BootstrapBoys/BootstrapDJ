@@ -4,11 +4,11 @@ import {
     type GuildTextBasedChannel,
     PermissionFlagsBits,
 } from 'discord.js';
-import { LoadType, type Track } from 'shoukaku';
 
-import type { BootstrapClient, Dispatcher, Song } from '../core/index.js';
+import type { BootstrapClient, Dispatcher } from '../core/index.js';
 import { resolveDashboardVoiceChannelId } from '../lib/DashboardVoice.js';
-import { checkTrack, getPlayLimits } from '../lib/PlayLimits.js';
+import { getPlayLimits } from '../lib/PlayLimits.js';
+import { queuePlayTracks, resolvePlayTracks } from '../lib/PlayRequest.js';
 import { resolveGuildSearchEngine } from '../lib/SearchEngine.js';
 import { blacklistText, getSongBlacklistEntry } from '../lib/SongBlacklist.js';
 import { scheduleDashboardCleanupFromSettings } from './cleanup.js';
@@ -140,31 +140,32 @@ export async function addDashboardSong(
     const searchEngine = await resolveGuildSearchEngine(client, guildId);
     const result = await client.queue.search(query, searchEngine);
     if (!result) return { ok: false, status: 503, error: 'Lavalink is not available right now.' };
-    if (result.loadType === LoadType.ERROR) {
-        const detail = (result.data as { cause?: string; message?: string }).cause ?? 'load error';
-        client.logger.warn(`[dashboard] play failed for ${query}: ${detail}`);
-        return { ok: false, status: 502, error: 'Lavalink could not load that track.' };
-    }
-    if (result.loadType === LoadType.EMPTY)
+
+    // The dashboard add path is the /play pipeline with dashboard policy: a
+    // playlist link is cut to MAX_PLAYLIST_SIZE rather than the guild's
+    // maxplaylisttracks, and a status replaces the chat reply.
+    const selection = resolvePlayTracks(result, {
+        playlistTrackLimit: client.config.maxPlaylistSize,
+    });
+    if (!selection.ok) {
+        if (selection.reason === 'loadError') {
+            const detail = selection.error.cause ?? 'load error';
+            client.logger.warn(`[dashboard] play failed for ${query}: ${detail}`);
+            return { ok: false, status: 502, error: 'Lavalink could not load that track.' };
+        }
         return { ok: false, status: 404, error: 'No results found.' };
+    }
 
     const limits = await getPlayLimits(client, guildId);
-    const accepted: Song[] = [];
-    const candidates: Track[] =
-        result.loadType === LoadType.PLAYLIST
-            ? result.data.tracks.slice(0, client.config.maxPlaylistSize || undefined)
-            : result.loadType === LoadType.TRACK
-              ? [result.data]
-              : result.data.slice(0, 1);
-    if (!candidates.length) return { ok: false, status: 404, error: 'No results found.' };
+    if (!selection.tracks.length) return { ok: false, status: 404, error: 'No results found.' };
 
-    for (const track of candidates) {
-        const song = player.buildTrack(track, requester);
-        if (checkTrack(player, song, requester.id, limits, accepted)) continue;
-        player.enqueue(song, false, false);
-        accepted.push(song);
-    }
-    if (!accepted.length) {
+    const queued = queuePlayTracks(player, requester, selection, {
+        mode: 'queue',
+        limits,
+        countBatch: true,
+        seedPlaylist: selection.playlist,
+    });
+    if (!queued.accepted.length) {
         return {
             ok: false,
             status: 409,
@@ -172,14 +173,13 @@ export async function addDashboardSong(
         };
     }
 
-    if (result.loadType === LoadType.PLAYLIST) player.seedPlaylist(accepted);
     await player.isPlaying();
     void scheduleDashboardCleanupFromSettings(client, guildId);
-    const first = accepted[0].info;
+    const first = queued.accepted[0].info;
     return {
         ok: true,
-        added: accepted.length,
-        skipped: candidates.length - accepted.length,
+        added: queued.accepted.length,
+        skipped: selection.tracks.length - queued.accepted.length,
         title: first.title,
     };
 }
