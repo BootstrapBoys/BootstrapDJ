@@ -5,6 +5,7 @@ import {
 } from 'discord.js';
 
 import { BootstrapClient, Command, Context } from '../../core/index.js';
+import { runGatedCommand } from '../../lib/CommandGate.js';
 import { tr } from '../../lib/i18nContext.js';
 import {
     addSongBlacklistEntry,
@@ -190,7 +191,7 @@ export default class Utility extends Command {
                 ],
             });
         }
-        return await command.run(client, ctx, []);
+        return await runGatedCommand(client, command, ctx, []);
     }
 
     /**

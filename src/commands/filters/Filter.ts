@@ -2,6 +2,7 @@ import { ApplicationCommandOptionType } from 'discord.js';
 import type { ApplicationCommandOption } from 'discord.js';
 
 import { BootstrapClient, Command, Context } from '../../core/index.js';
+import { runGatedCommand } from '../../lib/CommandGate.js';
 import { FILTER_SPECS, filterById } from '../../lib/filterSpecs.js';
 import { tr } from '../../lib/i18nContext.js';
 
@@ -92,6 +93,11 @@ export default class Filter extends Command {
             ctx.isInteraction && ctx.interaction
                 ? ctx.interaction.options.data[0]?.options?.[0]?.value
                 : args[1];
-        return await command.run(client, ctx, value === undefined ? [] : [String(value)]);
+        return await runGatedCommand(
+            client,
+            command,
+            ctx,
+            value === undefined ? [] : [String(value)]
+        );
     }
 }

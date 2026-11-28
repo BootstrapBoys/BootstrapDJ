@@ -1,10 +1,12 @@
 import type BootstrapClient from '../core/BootstrapClient.js';
 import type Command from '../core/Command.js';
+import type Context from '../core/Context.js';
 import { translate } from './i18n.js';
 import {
     ChannelType,
     Collection,
     EmbedBuilder,
+    GuildMember,
     PermissionFlagsBits,
     type PermissionsString,
 } from 'discord.js';
@@ -253,4 +255,81 @@ export async function evaluateCommand(input: GateInput): Promise<GateResult> {
     }
 
     return { ok: true };
+}
+
+/** Reduce a resolved guild member to the fields the gate reads. */
+function toGateMember(member: GuildMember): GateMember {
+    return {
+        id: member.id,
+        roleIds: [...member.roles.cache.keys()],
+        hasPermission: permission => member.permissions.has(permission),
+        voiceChannel: member.voice.channel
+            ? { id: member.voice.channel.id, type: member.voice.channel.type }
+            : null,
+    };
+}
+
+/**
+ * The gate for a command reached from inside another command's `run`.
+ *
+ * The gateway adapters gate their own invocations; `/utility` and `/filter`
+ * forward to a page or filter command, and without this the target's own
+ * disabled-command, cooldown and permission metadata would never run. Both
+ * adapters only dispatch cached guild invocations, so the member guard covers
+ * structural callers rather than a reachable transport.
+ */
+async function evaluateForwardedCommand(
+    client: BootstrapClient,
+    command: Command,
+    ctx: Context,
+    args: string[]
+): Promise<GateResult> {
+    const guild = ctx.guild;
+    const member = ctx.member instanceof GuildMember ? ctx.member : null;
+    const me = guild?.members.me ?? null;
+    const channel = ctx.channel;
+    if (!guild || !member || !me || !channel || !('permissionsFor' in channel)) {
+        return { ok: true };
+    }
+
+    const settings = await client.db.getGuildSettings(guild.id);
+    return await evaluateCommand({
+        client,
+        command,
+        guildId: guild.id,
+        guildName: guild.name,
+        member: toGateMember(member),
+        me: toGateMember(me),
+        channel,
+        canViewChannel: channel.permissionsFor(me)?.has(PermissionFlagsBits.ViewChannel) === true,
+        settings,
+        args,
+        isPrefix: !ctx.isInteraction,
+        language: settings.language ?? client.config.defaultLanguage,
+    });
+}
+
+/**
+ * Run a forwarded command through the shared gate.
+ *
+ * A refusal is answered through the forwarding Context, which already carries
+ * the transport's reply rules (ephemeral for slash, auto-delete for prefix),
+ * so a router never needs its own refusal rendering.
+ */
+export async function runGatedCommand(
+    client: BootstrapClient,
+    command: Command,
+    ctx: Context,
+    args: string[]
+): Promise<unknown> {
+    const gate = await evaluateForwardedCommand(client, command, ctx, args);
+    if (!gate.ok) {
+        if (gate.silent || !gate.response) return;
+        if (gate.dm) {
+            await ctx.author?.send(gate.response).catch(() => {});
+            return;
+        }
+        return await ctx.sendMessage(gate.response);
+    }
+    return await command.run(client, ctx, args);
 }
