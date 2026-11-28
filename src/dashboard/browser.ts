@@ -157,24 +157,11 @@ export const BROWSER_SCRIPT = String.raw`
 
     // ---- settings catalogue ---------------------------------------------
 
-    const LANGUAGES = [
-        { value: 'en-US', label: 'English (United States)' },
-        { value: 'en-GB', label: 'English (United Kingdom)' },
-        { value: 'es-ES', label: 'Español (España)' },
-        { value: 'pt-BR', label: 'Português (Brasil)' },
-        { value: 'fr', label: 'Français' },
-        { value: 'de', label: 'Deutsch' },
-        { value: 'ru', label: 'Русский' },
-        { value: 'ja', label: '日本語' },
-        { value: 'ko', label: '한국어' },
-        { value: 'zh-CN', label: '简体中文' },
-        { value: 'zh-TW', label: '繁體中文' },
-        { value: 'it', label: 'Italiano' },
-        { value: 'tr', label: 'Türkçe' },
-        { value: 'pl', label: 'Polski' },
-        { value: 'nl', label: 'Nederlands' },
-        { value: 'id', label: 'Bahasa Indonesia' },
-    ];
+    // The form definition is built from the bot's settings schema by the page,
+    // so a new setting, widget type, or locale needs no edit in this script.
+    const SETTINGS_FORM = window.__DASHBOARD_SETTINGS__ || { groups: [], fields: [] };
+    const SETTINGS_FIELDS = {};
+    for (const field of SETTINGS_FORM.fields) SETTINGS_FIELDS[field.key] = field;
 
     const DASHBOARD_COPY = window.__DASHBOARD_COPY__ || {};
 
@@ -187,159 +174,6 @@ export const BROWSER_SCRIPT = String.raw`
         return value;
     }
 
-    const GROUPS = [
-        { id: 'language', title: 'Language', keys: ['language'] },
-        {
-            id: 'playback',
-            title: 'Playback',
-            keys: [
-                'defaultvolume',
-                'defaultautoplay',
-                'defaultrepeat',
-                'defaultshuffle',
-                'searchtype',
-                'maxqueue',
-                'maxuserqueue',
-                'voteskip',
-                'voteskippercent',
-                'autocorrect',
-                'volumeautomatic',
-                'loudnesstarget',
-            ],
-        },
-        {
-            id: 'browserMode',
-            title: 'Browser mode',
-            keys: ['dashboardvoicechannel', 'dashboardvoicepriority', 'audiotapallowall', 'audiotaproles'],
-        },
-        { id: 'autoplay', title: 'Autoplay', keys: ['autoplaysource', 'autoplayseeds'] },
-        { id: 'responses', title: 'Responses', keys: ['ephemeral', 'announce', 'announcechannel', 'deleteafter'] },
-        {
-            id: 'limits',
-            title: 'Limits',
-            keys: [
-                'maxtracklength',
-                'mintracklength',
-                'maxusertracks',
-                'maxusertrackslength',
-                'maxplaylisttracks',
-                'maxplaylistlength',
-                'timeoutlisteners',
-                'timeoutpause',
-                'timeoutplaying',
-                'timeoutconfirmation',
-            ],
-        },
-        {
-            id: 'access',
-            title: 'Access and channels',
-            keys: ['locked', 'allowthreads', 'commandchannel', 'voicechannel', 'disabledcommands'],
-        },
-    ];
-
-    const LABELS = {
-        language: 'Language',
-        defaultvolume: 'Default volume',
-        defaultautoplay: 'Default autoplay',
-        defaultrepeat: 'Default repeat',
-        defaultshuffle: 'Default shuffle',
-        searchtype: 'Search engine',
-        maxqueue: 'Max queue size',
-        maxuserqueue: 'Max per-user queue',
-        voteskip: 'Vote skip enabled',
-        voteskippercent: 'Vote skip percent',
-        autocorrect: 'Autocorrect suggestions',
-        volumeautomatic: 'Automatic volume',
-        loudnesstarget: 'Target loudness (LUFS)',
-        autoplaysource: 'Source',
-        autoplayseeds: 'Curated seeds',
-        announce: 'Text announcements',
-        announcechannel: 'Announcement channel ID',
-        ephemeral: 'Ephemeral slash replies',
-        deleteafter: 'Reply delete after (s)',
-        maxtracklength: 'Max track length (s)',
-        mintracklength: 'Min track length (s)',
-        maxusertracks: 'Max user tracks',
-        maxusertrackslength: 'Max user track length (s)',
-        maxplaylisttracks: 'Max playlist tracks',
-        maxplaylistlength: 'Max playlist length (s)',
-        locked: 'Session locked',
-        allowthreads: 'Commands in threads',
-        dashboardvoicechannel: 'Dashboard voice channel ID',
-        dashboardvoicepriority: 'Discord takes priority',
-        audiotapallowall: 'Allow all members to listen',
-        audiotaproles: 'Listening role IDs',
-        timeoutlisteners: 'Listener timeout (s)',
-        timeoutpause: 'Pause timeout (s)',
-        timeoutplaying: 'Idle playback timeout (s)',
-        timeoutconfirmation: 'Confirmation prompt (s)',
-        commandchannel: 'Command channel ID',
-        voicechannel: 'Required voice channel ID',
-        disabledcommands: 'Disabled commands',
-    };
-
-    const DESCRIPTIONS = {
-        language:
-            'Language used by the bot for this server. English (United States) is the fallback.',
-        defaultvolume: 'Volume applied to new tracks; adaptive loudness uses it as the reference gain.',
-        defaultautoplay: 'Start autoplay as soon as the queue runs out.',
-        defaultrepeat: 'Loop mode for a new session: off, current track, or whole queue.',
-        defaultshuffle: 'Shuffle the queue when the session starts.',
-        searchtype:
-            'Lavalink search prefix used by slash commands, for example dzsearch, ytsearch, ytmsearch, or scsearch. Prefix commands use PREFIX_SEARCH_ENGINE.',
-        maxqueue: 'Upper bound on tracks waiting in the queue.',
-        maxuserqueue: 'Queue slots reserved for each member.',
-        voteskip: 'Let members start a vote to skip the current track.',
-        voteskippercent: 'Share of listeners that must agree before a vote-skip passes.',
-        autocorrect: 'Run the closest command when a prefix command is mistyped.',
-        volumeautomatic: 'Measure track loudness and steer volume toward the target LUFS.',
-        loudnesstarget: 'Target integrated loudness in LUFS; -16 suits most music.',
-        autoplaysource: 'Where autoplay starts: Deezer chart, curated seeds, or the legacy seed value.',
-        autoplayseeds: 'Comma-separated search phrases used by the curated autoplay source.',
-        announce: 'Post a text message when a track starts.',
-        ephemeral:
-            'Make slash replies private. Disable for normal public replies; prefix replies are always public.',
-        announcechannel: 'Text channel ID for the extra announcement. Leave blank to skip it.',
-        deleteafter: 'Seconds before replies are removed. 0 keeps them.',
-        maxtracklength: 'Reject tracks longer than this many seconds. 0 turns the check off.',
-        mintracklength: 'Reject tracks shorter than this many seconds. 0 turns the check off.',
-        maxusertracks: 'Most tracks one member may queue. 0 turns the check off.',
-        maxusertrackslength: 'Longest total duration one member may queue, in seconds. 0 turns it off.',
-        maxplaylisttracks: 'Most tracks accepted from a single playlist. 0 turns the check off.',
-        maxplaylistlength: 'Longest total duration accepted from a playlist, in seconds. 0 turns it off.',
-        timeoutlisteners: 'Disconnect after this many seconds without listeners. 0 disables.',
-        timeoutpause: 'Disconnect after this many seconds paused. 0 disables.',
-        timeoutplaying: 'Disconnect after this many seconds with nothing queued. 0 disables.',
-        timeoutconfirmation: 'Ask “Still listening?” after this many seconds. 0 disables.',
-        locked: 'Only server managers may change settings or run commands while locked.',
-        allowthreads: 'Permit commands inside threads.',
-        dashboardvoicechannel:
-            'Voice channel ID the bot joins for browser-only playback. Blank uses the host DASHBOARD_VOICE_CHANNEL_ID fallback.',
-        dashboardvoicepriority:
-            'When Dashboard browser playback is active, a Discord user’s play command clears that queue and moves the bot to their voice channel. Disable to keep browser playback in place.',
-        audiotapallowall:
-            'Allow every member of this server to listen to dashboard audio. When disabled, only the listed roles, owner, and administrators may listen.',
-        audiotaproles:
-            'Comma-separated Discord role IDs allowed to listen when “Allow all members” is disabled. Invalid entries are ignored.',
-        commandchannel: 'Only accept commands in this text channel ID. Blank accepts every channel.',
-        voicechannel: 'Require callers to sit in this voice channel ID. Blank removes the requirement.',
-        disabledcommands: 'Comma-separated command names disabled in this server.',
-    };
-
-    const BOOLEAN_KEYS = new Set([
-        'defaultautoplay',
-        'defaultshuffle',
-        'voteskip',
-        'announce',
-        'ephemeral',
-        'autocorrect',
-        'volumeautomatic',
-        'locked',
-        'allowthreads',
-        'audiotapallowall',
-        'dashboardvoicepriority',
-    ]);
-
     const WIDE_KEYS = new Set([
         'autoplayseeds',
         'disabledcommands',
@@ -350,25 +184,6 @@ export const BROWSER_SCRIPT = String.raw`
         'audiotaproles',
     ]);
 
-    const NUMERIC_KEYS = new Set([
-        'defaultvolume',
-        'maxqueue',
-        'maxuserqueue',
-        'voteskippercent',
-        'deleteafter',
-        'maxtracklength',
-        'mintracklength',
-        'maxusertracks',
-        'maxusertrackslength',
-        'maxplaylisttracks',
-        'maxplaylistlength',
-        'loudnesstarget',
-        'timeoutlisteners',
-        'timeoutpause',
-        'timeoutplaying',
-        'timeoutconfirmation',
-    ]);
-
     function option(value, label) {
         const node = element('option', '', label);
         node.value = value;
@@ -376,16 +191,22 @@ export const BROWSER_SCRIPT = String.raw`
     }
 
     function buildSettingField(key, value) {
+        const field = SETTINGS_FIELDS[key] || {
+            key: key,
+            label: key,
+            description: '',
+            kind: 'text',
+        };
         const box = element('label', 'setting' + (WIDE_KEYS.has(key) ? ' wide' : ''));
         const heading = element('span', 'setting-label small');
         const label =
             key === 'language'
-                ? copy('language.label', LABELS[key] || key)
-                : copy('settings.label.' + key, LABELS[key] || key);
+                ? copy('language.label', field.label)
+                : copy('settings.label.' + key, field.label);
         const description =
             key === 'language'
-                ? copy('language.description', DESCRIPTIONS[key] || '')
-                : copy('settings.description.' + key, DESCRIPTIONS[key] || '');
+                ? copy('language.description', field.description)
+                : copy('settings.description.' + key, field.description);
         heading.appendChild(element('span', '', label));
         if (description) {
             const help = element('span', 'help', '?');
@@ -398,24 +219,21 @@ export const BROWSER_SCRIPT = String.raw`
         box.appendChild(heading);
 
         let input;
-        if (key === 'language') {
+        if (field.kind === 'select') {
             input = element('select');
-            for (const language of LANGUAGES) {
-                input.appendChild(option(language.value, language.label));
+            for (const choice of field.options || []) {
+                input.appendChild(option(choice.value, choice.label));
             }
-            input.value = value || 'en-US';
-        } else if (key === 'autoplaysource') {
-            input = element('select');
-            for (const source of ['chart', 'curated', 'legacy']) input.appendChild(option(source, source));
-            input.value = value || 'chart';
-        } else if (BOOLEAN_KEYS.has(key)) {
+            input.value =
+                value || (field.options && field.options.length ? field.options[0].value : '');
+        } else if (field.kind === 'boolean') {
             input = element('select');
             for (const flag of ['true', 'false']) input.appendChild(option(flag, flag));
             input.value = value === 'true' ? 'true' : 'false';
         } else {
             input = element('input');
             input.value = value;
-            input.type = NUMERIC_KEYS.has(key) ? 'number' : 'text';
+            input.type = field.kind === 'number' ? 'number' : 'text';
         }
         input.dataset.key = key;
         box.appendChild(input);
@@ -427,7 +245,7 @@ export const BROWSER_SCRIPT = String.raw`
         container.textContent = '';
         const rendered = new Set();
 
-        for (const group of GROUPS) {
+        for (const group of SETTINGS_FORM.groups) {
             const section = element('section', 'settings-group');
             section.appendChild(element('h3', '', copy('settings.group.' + group.id, group.title)));
             const grid = element('div', 'settings-grid');

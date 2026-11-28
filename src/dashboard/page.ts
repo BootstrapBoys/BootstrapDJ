@@ -1,4 +1,6 @@
 import { BROWSER_SCRIPT } from './browser.js';
+import { NAME_LIMIT } from './playlists.js';
+import { settingsForm } from './state.js';
 import { SUPPORTED_LANGUAGES, translate } from '../lib/i18n.js';
 
 /**
@@ -993,6 +995,7 @@ const VOLUME_CONTROL = `<label class="volume"><svg viewBox="0 0 24 24" aria-hidd
 export function renderDashboard(oauth: boolean): string {
     const bodyAttributes = oauth ? ' data-oauth="1"' : '';
     const copyJson = JSON.stringify(dashboardCopy()).replace(/</g, '\\u003c');
+    const settingsJson = JSON.stringify(settingsForm()).replace(/</g, '\\u003c');
     return `<!doctype html>
 <html lang="en">
 <head>
@@ -1056,7 +1059,7 @@ ${VOLUME_CONTROL}
   <div class="modal-card playlist-card">
     <div class="modal-head"><h2 id="playlists-title">${legacy('playlists.title')}</h2><button class="icon-btn" id="playlists-close" aria-label="${chrome('playlists.close')}">✕</button></div>
     <div class="playlist-create">
-      <input id="playlist-name" maxlength="50" placeholder="${chrome('playlists.namePlaceholder')}" aria-label="${chrome('playlists.nameAria')}">
+      <input id="playlist-name" maxlength="${NAME_LIMIT}" placeholder="${chrome('playlists.namePlaceholder')}" aria-label="${chrome('playlists.nameAria')}">
       <button id="playlist-create" class="primary">${chrome('playlists.create')}</button>
     </div>
     <div class="playlist-layout">
@@ -1073,6 +1076,7 @@ ${VOLUME_CONTROL}
   <a href="https://zebz213.github.io/bootstrapdj-legal/" target="_blank" rel="noopener noreferrer">${chrome('chrome.legal')}</a><button id="install-btn" class="footer-install" type="button" title="${chrome('pwa.installTitle')}" aria-label="${chrome('pwa.installTitle')}" style="display:none"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 3h2v9h3l-4 4-4-4h3z"/><path d="M5 19h14v2H5z"/></svg>${chrome('pwa.install')}</button>
 </footer>
 <script>window.__DASHBOARD_COPY__ = ${copyJson};</script>
+<script>window.__DASHBOARD_SETTINGS__ = ${settingsJson};</script>
 <script>${BROWSER_SCRIPT}</script>
 </body>
 </html>`;

@@ -18,7 +18,7 @@ import type {
     PlaylistTrack,
 } from './host.js';
 
-const NAME_LIMIT = 50;
+export const NAME_LIMIT = 50;
 const IMPORT_LIMIT = 20;
 
 type StoredRow = Awaited<ReturnType<BootstrapClient['db']['getSong']>>[number];
