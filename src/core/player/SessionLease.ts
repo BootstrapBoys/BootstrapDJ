@@ -1,7 +1,6 @@
 import type { BootstrapClient } from '../index.js';
 import { restoreSession, sessionLeaseTtlMs } from './SessionRestorer.js';
 
-const LEASE_TTL_MS = 60_000;
 const HANDOFF_INTERVAL_MS = 10_000;
 const handoffStarted = new WeakSet<BootstrapClient>();
 
@@ -31,7 +30,7 @@ async function handoffTick(client: BootstrapClient): Promise<void> {
 
     for (const guildId of Array.from(client.queue.keys())) {
         const refreshed = await client.db
-            .claimSessionLease(guildId, botUser.id, botName, LEASE_TTL_MS)
+            .claimSessionLease(guildId, botUser.id, botName, sessionLeaseTtlMs(client))
             .catch(() => false);
         if (refreshed) continue;
         const lease = await client.db.getSessionLease(guildId).catch(() => null);

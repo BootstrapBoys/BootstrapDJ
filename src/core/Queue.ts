@@ -4,8 +4,8 @@ import { LavalinkResponse, LoadType, Node } from 'shoukaku';
 import { isFallbackNode } from '../lib/PublicNodes.js';
 import { BootstrapClient, Dispatcher } from './index.js';
 import { NodeMigrator } from './player/NodeMigrator.js';
+import { sessionLeaseTtlMs } from './player/SessionRestorer.js';
 
-const SESSION_LEASE_MS = 60_000;
 const DEFAULT_VOLUME_MAX = 200;
 const ABSOLUTE_URL = /^https?:\/\//;
 const ENGINE_PREFIX = /^[a-z]+search:/i;
@@ -81,7 +81,12 @@ export class Queue extends Map<string, Dispatcher> {
     private claimLease(guildId: string): Promise<unknown> {
         const botId = this.client.user?.id ?? '';
         const botName = this.client.config.botName || this.client.user?.username || '';
-        return this.client.db.claimSessionLease(guildId, botId, botName, SESSION_LEASE_MS);
+        return this.client.db.claimSessionLease(
+            guildId,
+            botId,
+            botName,
+            sessionLeaseTtlMs(this.client)
+        );
     }
 
     private async applyDefaults(dispatcher: Dispatcher): Promise<void> {

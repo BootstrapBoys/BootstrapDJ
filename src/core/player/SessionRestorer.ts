@@ -156,12 +156,18 @@ export async function waitForListeners(
     return false;
 }
 
+/** Base lease TTL; every claim site routes through `sessionLeaseTtlMs`. */
+const SESSION_LEASE_BASE_MS = 60_000;
+
 /**
  * Lease TTL long enough to cover a restore that is waiting for a listener.
- * The 60s default expires inside `SESSION_EMPTY_WAIT` as soon as an operator
+ * The base TTL expires inside `SESSION_EMPTY_WAIT` as soon as an operator
  * raises that window, which lets a standby claim the same row mid-restore.
  */
-export function sessionLeaseTtlMs(client: BootstrapClient, baseMs: number = 60_000): number {
+export function sessionLeaseTtlMs(
+    client: BootstrapClient,
+    baseMs: number = SESSION_LEASE_BASE_MS
+): number {
     const seconds = Number(client.config.sessionEmptyWait);
     const waitMs = Number.isFinite(seconds) && seconds > 0 ? seconds * 1000 : 0;
     return Math.max(baseMs, waitMs + baseMs);

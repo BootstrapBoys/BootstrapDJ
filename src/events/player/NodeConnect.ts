@@ -1,5 +1,6 @@
 import type { BootstrapClient } from '../../core/index.js';
 import { Event } from '../../core/index.js';
+import { sessionLeaseTtlMs } from '../../core/player/SessionRestorer.js';
 import { DEFAULT_LANGUAGE, translate } from '../../lib/i18n.js';
 import BotLog from '../../lib/BotLog.js';
 import { isPrimaryNode } from '../../lib/NodeConfig.js';
@@ -82,7 +83,12 @@ export default class NodeConnect extends Event {
         if (!lease && !(await this.client.preferredBotStatus(guildId)).allowed) return;
 
         const claimed = await this.client.db
-            .claimSessionLease(guildId, bot.id, this.client.config.botName || bot.username, 60_000)
+            .claimSessionLease(
+                guildId,
+                bot.id,
+                this.client.config.botName || bot.username,
+                sessionLeaseTtlMs(this.client)
+            )
             .catch(() => false);
         if (!claimed) return;
 
