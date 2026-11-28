@@ -65,7 +65,7 @@ const EFFECTS: Record<string, Effect> = {
         off: player => player.player.setTimescale(),
     },
     rotation: {
-        on: player => player.player.setRotation({ rotationHz: 0 }),
+        on: player => player.player.setRotation({ rotationHz: 0.2 }),
         off: player => player.player.setRotation(),
     },
     tremolo: {
