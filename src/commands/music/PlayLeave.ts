@@ -1,44 +1,33 @@
 import { ApplicationCommandOptionType } from 'discord.js';
 import { LoadType } from 'shoukaku';
 
-import { BootstrapClient, Command, Context } from '../../core/index.js';
+import { defineMusicCommand } from '../../lib/musicCommand.js';
 import { tr } from '../../lib/i18nContext.js';
 import { checkTrack, getPlayLimits } from '../../lib/PlayLimits.js';
 import { resolveSearchEngine } from '../../lib/SearchEngine.js';
 
-export default class PlayLeave extends Command {
-    constructor(client: BootstrapClient) {
-        super(client, {
-            name: 'playleave',
-            description: {
-                content: 'Plays a request and leaves voice when the queue ends',
-                usage: 'playleave <query>',
-                examples: ['playleave NF The Search'],
-            },
-            category: 'music',
-            aliases: ['pleave'],
-            cooldown: 3,
-            args: true,
-            defer: true,
-            player: { voice: true, dj: false, active: false, djPerm: null },
-            permissions: {
-                dev: false,
-                client: ['SendMessages', 'ViewChannel', 'EmbedLinks'],
-                user: [],
-            },
-            slashCommand: true,
-            options: [
-                {
-                    name: 'query',
-                    description: 'Track, search term, or playlist URL',
-                    type: ApplicationCommandOptionType.String,
-                    required: true,
-                },
-            ],
-        });
-    }
-
-    public async run(client: BootstrapClient, ctx: Context, args: string[]): Promise<unknown> {
+export default defineMusicCommand({
+    name: 'playleave',
+    description: {
+        content: 'Plays a request and leaves voice when the queue ends',
+        usage: 'playleave <query>',
+        examples: ['playleave NF The Search'],
+    },
+    aliases: ['pleave'],
+    args: true,
+    defer: true,
+    dj: false,
+    active: false,
+    requirePlayer: false,
+    options: [
+        {
+            name: 'query',
+            description: 'Track, search term, or playlist URL',
+            type: ApplicationCommandOptionType.String,
+            required: true,
+        },
+    ],
+    run: async ({ client, ctx, player: existing, args }) => {
         const guild = ctx.guild;
         const author = ctx.author;
         if (!guild || !author) return;
@@ -84,7 +73,7 @@ export default class PlayLeave extends Command {
                 ],
             });
         }
-        let player = client.queue.get(guild.id);
+        let player = existing;
         if (!player || player.isStale)
             player = await client.queue.create(guild, ctx.voiceChannel, ctx.channel);
         const limits = await getPlayLimits(client, guild.id);
@@ -129,5 +118,5 @@ export default class PlayLeave extends Command {
                     ),
             ],
         });
-    }
-}
+    },
+});

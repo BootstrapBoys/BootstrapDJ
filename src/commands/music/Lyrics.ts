@@ -1,7 +1,7 @@
 import { ApplicationCommandOptionType } from 'discord.js';
 import { Track } from 'shoukaku';
 
-import { BootstrapClient, Command, Context } from '../../core/index.js';
+import { defineMusicCommand } from '../../lib/musicCommand.js';
 import { tr } from '../../lib/i18nContext.js';
 import { resolveSearchEngine } from '../../lib/SearchEngine.js';
 
@@ -127,46 +127,28 @@ async function lookupLyrics(artist: string, title: string): Promise<LyricsProvid
     return result;
 }
 
-export default class Lyrics extends Command {
-    constructor(client: BootstrapClient) {
-        super(client, {
-            name: 'lyrics',
-            description: {
-                content: 'Shows lyrics for the current or searched song',
-                examples: ['lyrics', 'lyrics NF - The Search'],
-                usage: 'lyrics [song]',
-            },
-            category: 'music',
-            aliases: ['ly', 'searchlyrics', 'findlyrics'],
-            cooldown: 3,
-            args: false,
-            player: {
-                voice: false,
-                dj: false,
-                active: false,
-                djPerm: null,
-            },
-            permissions: {
-                dev: false,
-                client: ['SendMessages', 'ViewChannel', 'EmbedLinks'],
-                user: [],
-            },
-            slashCommand: true,
-            defer: true,
-            options: [
-                {
-                    name: 'song',
-                    description: 'Song to look up; defaults to the current track',
-                    type: ApplicationCommandOptionType.String,
-                    required: false,
-                },
-            ],
-        });
-    }
-
-    public async run(client: BootstrapClient, ctx: Context, args: string[]): Promise<unknown> {
-        const guild = ctx.guild;
-        if (!guild) return;
+export default defineMusicCommand({
+    name: 'lyrics',
+    description: {
+        content: 'Shows lyrics for the current or searched song',
+        examples: ['lyrics', 'lyrics NF - The Search'],
+        usage: 'lyrics [song]',
+    },
+    aliases: ['ly', 'searchlyrics', 'findlyrics'],
+    defer: true,
+    voice: false,
+    dj: false,
+    active: false,
+    requirePlayer: false,
+    options: [
+        {
+            name: 'song',
+            description: 'Song to look up; defaults to the current track',
+            type: ApplicationCommandOptionType.String,
+            required: false,
+        },
+    ],
+    run: async ({ client, ctx, player, args }) => {
         const query = args.join(' ').trim();
         let track: Track | null = null;
 
@@ -195,7 +177,7 @@ export default class Lyrics extends Command {
                 });
             }
         } else {
-            track = client.queue.get(guild.id)?.current ?? null;
+            track = player?.current ?? null;
             if (!track) {
                 return await ctx.sendMessage({
                     embeds: [
@@ -252,7 +234,7 @@ export default class Lyrics extends Command {
                 })
         );
         await client.utils.paginate(ctx, embeds);
-    }
-}
+    },
+});
 
 export { cleanLyrics, paginateLyrics };

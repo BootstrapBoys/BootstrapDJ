@@ -1,6 +1,6 @@
 import { ChannelType } from 'discord.js';
 
-import { BootstrapClient, Command, Context } from '../../core/index.js';
+import { defineMusicCommand } from '../../lib/musicCommand.js';
 import { tr } from '../../lib/i18nContext.js';
 
 type Vote = { key: string; voters: Set<string> };
@@ -12,45 +12,19 @@ export function clearVoteSkip(guildId: string): void {
     votes.delete(guildId);
 }
 
-export default class VoteSkip extends Command {
-    constructor(client: BootstrapClient) {
-        super(client, {
-            name: 'voteskip',
-            description: {
-                content: 'Starts or joins a vote to skip the current track',
-                usage: 'voteskip',
-                examples: ['voteskip'],
-            },
-            category: 'music',
-            aliases: ['vskip'],
-            cooldown: 3,
-            args: false,
-            player: { voice: true, dj: false, active: true, djPerm: null },
-            permissions: {
-                dev: false,
-                client: ['SendMessages', 'ViewChannel', 'EmbedLinks'],
-                user: [],
-            },
-            slashCommand: true,
-            options: [],
-        });
-    }
-
-    public async run(client: BootstrapClient, ctx: Context): Promise<unknown> {
-        const guild = ctx.guild;
+export default defineMusicCommand({
+    name: 'voteskip',
+    description: {
+        content: 'Starts or joins a vote to skip the current track',
+        usage: 'voteskip',
+        examples: ['voteskip'],
+    },
+    aliases: ['vskip'],
+    dj: false,
+    requireTrack: true,
+    run: async ({ client, ctx, guild, player, current }) => {
         const author = ctx.author;
-        if (!guild || !author) return;
-        const player = client.queue.get(guild.id);
-        if (!player?.current) {
-            return await ctx.sendMessage({
-                embeds: [
-                    client
-                        .embed()
-                        .setColor(client.color.red)
-                        .setDescription(tr(ctx, 'longtail:music.voteSkipNothingPlaying')),
-                ],
-            });
-        }
+        if (!author) return;
         const channel = player.voiceId ? guild.channels.cache.get(player.voiceId) : null;
         if (
             !channel ||
@@ -80,7 +54,7 @@ export default class VoteSkip extends Command {
         }
         const percent = Math.min(100, Math.max(1, Number(settings.voteskippercent) || 50));
         const needed = Math.max(1, Math.ceil((listeners * percent) / 100));
-        const key = player.current.info.uri ?? player.current.encoded;
+        const key = current.info.uri ?? current.encoded;
         let vote = votes.get(guild.id);
         if (!vote || vote.key !== key) {
             vote = { key, voters: new Set() };
@@ -112,5 +86,5 @@ export default class VoteSkip extends Command {
                     ),
             ],
         });
-    }
-}
+    },
+});

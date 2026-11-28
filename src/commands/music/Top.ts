@@ -1,43 +1,32 @@
 import { ApplicationCommandOptionType } from 'discord.js';
 import { LoadType } from 'shoukaku';
 
-import { BootstrapClient, Command, Context } from '../../core/index.js';
+import { defineMusicCommand } from '../../lib/musicCommand.js';
 import { tr } from '../../lib/i18nContext.js';
 import { resolveSearchEngine } from '../../lib/SearchEngine.js';
 
-export default class Top extends Command {
-    constructor(client: BootstrapClient) {
-        super(client, {
-            name: 'top',
-            description: {
-                content: 'Shows top search results for a query',
-                usage: 'top [query]',
-                examples: ['top', 'top NF'],
-            },
-            category: 'music',
-            aliases: ['topsongs', 'topresults'],
-            cooldown: 3,
-            args: false,
-            defer: true,
-            player: { voice: false, dj: false, active: false, djPerm: null },
-            permissions: {
-                dev: false,
-                client: ['SendMessages', 'ViewChannel', 'EmbedLinks'],
-                user: [],
-            },
-            slashCommand: true,
-            options: [
-                {
-                    name: 'query',
-                    description: 'Search query; defaults to top hits',
-                    type: ApplicationCommandOptionType.String,
-                    required: false,
-                },
-            ],
-        });
-    }
-
-    public async run(client: BootstrapClient, ctx: Context, args: string[]): Promise<unknown> {
+export default defineMusicCommand({
+    name: 'top',
+    description: {
+        content: 'Shows top search results for a query',
+        usage: 'top [query]',
+        examples: ['top', 'top NF'],
+    },
+    aliases: ['topsongs', 'topresults'],
+    defer: true,
+    voice: false,
+    dj: false,
+    active: false,
+    requirePlayer: false,
+    options: [
+        {
+            name: 'query',
+            description: 'Search query; defaults to top hits',
+            type: ApplicationCommandOptionType.String,
+            required: false,
+        },
+    ],
+    run: async ({ client, ctx, args }) => {
         const query = args.join(' ').trim() || 'top hits';
         const res = await client.queue.search(query, await resolveSearchEngine(client, ctx));
         if (!res) {
@@ -77,5 +66,5 @@ export default class Top extends Command {
                     .setDescription(lines.join('\n') || tr(ctx, 'longtail:music.topEmpty')),
             ],
         });
-    }
-}
+    },
+});

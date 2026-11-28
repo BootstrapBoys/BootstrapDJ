@@ -1,46 +1,35 @@
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle, StringSelectMenuBuilder } from 'discord.js';
 import { LoadType, Track } from 'shoukaku';
 
-import { BootstrapClient, Command, Context } from '../../core/index.js';
+import { defineMusicCommand } from '../../lib/musicCommand.js';
 import { tr } from '../../lib/i18nContext.js';
 import { checkTrack, getPlayLimits } from '../../lib/PlayLimits.js';
 import { resolveSearchEngine } from '../../lib/SearchEngine.js';
 
 const PAGE_SIZE = 25;
 
-export default class PlaySelect extends Command {
-    constructor(client: BootstrapClient) {
-        super(client, {
-            name: 'playselect',
-            description: {
-                content: 'Browse a playlist or search results and choose a track',
-                usage: 'playselect <url or search>',
-                examples: ['playselect https://www.deezer.com/playlist/…'],
-            },
-            category: 'music',
-            aliases: ['pselect'],
-            cooldown: 3,
-            args: true,
-            defer: true,
-            player: { voice: true, dj: false, active: false, djPerm: null },
-            permissions: {
-                dev: false,
-                client: ['SendMessages', 'ViewChannel', 'EmbedLinks'],
-                user: [],
-            },
-            slashCommand: true,
-            options: [
-                {
-                    name: 'url',
-                    description: 'Playlist URL or search term',
-                    type: 3,
-                    required: true,
-                },
-            ],
-        });
-    }
-
-    public async run(client: BootstrapClient, ctx: Context, args: string[]): Promise<unknown> {
+export default defineMusicCommand({
+    name: 'playselect',
+    description: {
+        content: 'Browse a playlist or search results and choose a track',
+        usage: 'playselect <url or search>',
+        examples: ['playselect https://www.deezer.com/playlist/…'],
+    },
+    aliases: ['pselect'],
+    args: true,
+    defer: true,
+    dj: false,
+    active: false,
+    requirePlayer: false,
+    options: [
+        {
+            name: 'url',
+            description: 'Playlist URL or search term',
+            type: 3,
+            required: true,
+        },
+    ],
+    run: async ({ client, ctx, player: existing, args }) => {
         const guild = ctx.guild;
         const author = ctx.author;
         if (!guild || !author) return;
@@ -56,7 +45,7 @@ export default class PlaySelect extends Command {
             });
         }
 
-        let player = client.queue.get(guild.id);
+        let player = existing;
         if (!player || player.isStale)
             player = await client.queue.create(guild, ctx.voiceChannel, ctx.channel);
 
@@ -236,5 +225,5 @@ export default class PlaySelect extends Command {
         collector.on('end', async (_collected, reason) => {
             if (reason !== 'picked') await msg.delete().catch(() => {});
         });
-    }
-}
+    },
+});

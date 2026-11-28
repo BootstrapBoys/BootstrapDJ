@@ -1,34 +1,19 @@
-import { BootstrapClient, Command, Context } from '../../core/index.js';
+import { defineMusicCommand } from '../../lib/musicCommand.js';
 import { tr } from '../../lib/i18nContext.js';
 
-export default class SessionStats extends Command {
-    constructor(client: BootstrapClient) {
-        super(client, {
-            name: 'sessionstats',
-            description: {
-                content: 'Shows statistics for the current playback session',
-                usage: 'sessionstats',
-                examples: ['sessionstats'],
-            },
-            category: 'music',
-            aliases: ['session'],
-            cooldown: 3,
-            args: false,
-            player: { voice: false, dj: false, active: false, djPerm: null },
-            permissions: {
-                dev: false,
-                client: ['SendMessages', 'ViewChannel', 'EmbedLinks'],
-                user: [],
-            },
-            slashCommand: true,
-            options: [],
-        });
-    }
-
-    public async run(client: BootstrapClient, ctx: Context): Promise<unknown> {
-        const guild = ctx.guild;
-        if (!guild) return;
-        const player = client.queue.get(guild.id);
+export default defineMusicCommand({
+    name: 'sessionstats',
+    description: {
+        content: 'Shows statistics for the current playback session',
+        usage: 'sessionstats',
+        examples: ['sessionstats'],
+    },
+    aliases: ['session'],
+    voice: false,
+    dj: false,
+    active: false,
+    requirePlayer: false,
+    run: async ({ client, ctx, player }) => {
         if (!player) {
             return await ctx.sendMessage({
                 embeds: [
@@ -89,5 +74,5 @@ export default class SessionStats extends Command {
                     ),
             ],
         });
-    }
-}
+    },
+});

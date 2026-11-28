@@ -8,7 +8,6 @@ export default defineMusicCommand({
     aliases: [],
     dj: false,
     run: async ({ client, ctx, player }) => {
-        if (!player) return;
         if (player.paused)
             return await replyFail(client, ctx, tr(ctx, 'commands:core.alreadyPaused'));
 

@@ -1,53 +1,30 @@
 import { ApplicationCommandOptionType } from 'discord.js';
 
-import { BootstrapClient, Command, Context } from '../../core/index.js';
+import { defineMusicCommand } from '../../lib/musicCommand.js';
 import { tr } from '../../lib/i18nContext.js';
 
-export default class Requested extends Command {
-    constructor(client: BootstrapClient) {
-        super(client, {
-            name: 'requested',
-            description: {
-                content: 'Shows queued tracks requested by a user',
-                usage: 'requested [user]',
-                examples: ['requested', 'requested @user'],
-            },
-            category: 'music',
-            aliases: ['req'],
-            cooldown: 3,
-            args: false,
-            player: { voice: false, dj: false, active: false, djPerm: null },
-            permissions: {
-                dev: false,
-                client: ['SendMessages', 'ViewChannel', 'EmbedLinks'],
-                user: [],
-            },
-            slashCommand: true,
-            options: [
-                {
-                    name: 'user',
-                    description: 'Whose requests to show (defaults to you)',
-                    type: ApplicationCommandOptionType.User,
-                    required: false,
-                },
-            ],
-        });
-    }
-
-    public async run(client: BootstrapClient, ctx: Context, _args: string[]): Promise<unknown> {
-        const guild = ctx.guild;
-        if (!guild) return;
-        const player = client.queue.get(guild.id);
-        if (!player?.current) {
-            return await ctx.sendMessage({
-                embeds: [
-                    client
-                        .embed()
-                        .setColor(client.color.red)
-                        .setDescription(tr(ctx, 'longtail:music.requested.nothingPlaying')),
-                ],
-            });
-        }
+export default defineMusicCommand({
+    name: 'requested',
+    description: {
+        content: 'Shows queued tracks requested by a user',
+        usage: 'requested [user]',
+        examples: ['requested', 'requested @user'],
+    },
+    aliases: ['req'],
+    voice: false,
+    dj: false,
+    active: false,
+    requirePlayer: false,
+    requireTrack: true,
+    options: [
+        {
+            name: 'user',
+            description: 'Whose requests to show (defaults to you)',
+            type: ApplicationCommandOptionType.User,
+            required: false,
+        },
+    ],
+    run: async ({ client, ctx, player }) => {
         const target = ctx.isInteraction
             ? (ctx.interaction?.options.getUser('user') ?? ctx.author)
             : (ctx.message?.mentions.users.first() ?? ctx.author);
@@ -86,5 +63,5 @@ export default class Requested extends Command {
                     .setDescription(`${lines.join('\n')}${suffix}`.slice(0, 4096)),
             ],
         });
-    }
-}
+    },
+});

@@ -20,7 +20,6 @@ export default defineMusicCommand({
     aliases: ['loop'],
     dj: false,
     run: async ({ client, ctx, player }) => {
-        if (!player) return;
         player.setLoop(NEXT_LOOP[player.loop]);
         return await replyOk(client, ctx, tr(ctx, LOOP_COPY[player.loop]));
     },

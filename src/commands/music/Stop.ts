@@ -11,7 +11,6 @@ export default defineMusicCommand({
     },
     aliases: ['sp'],
     run: async ({ client, ctx, player }) => {
-        if (!player) return;
         player.queue = [];
         player.stop();
         return await replyOk(client, ctx, tr(ctx, 'commands:core.stopped'));

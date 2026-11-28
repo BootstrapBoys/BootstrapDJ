@@ -1,47 +1,19 @@
 import { ChannelType } from 'discord.js';
 
-import { BootstrapClient, Command, Context } from '../../core/index.js';
+import { defineMusicCommand } from '../../lib/musicCommand.js';
 import { tr } from '../../lib/i18nContext.js';
 import { requesterId } from '../../lib/QueueTools.js';
 
-export default class RemoveAbsent extends Command {
-    constructor(client: BootstrapClient) {
-        super(client, {
-            name: 'removeabsent',
-            description: {
-                content: 'Removes tracks requested by users not in the voice channel',
-                usage: 'removeabsent',
-                examples: ['removeabsent'],
-            },
-            category: 'music',
-            aliases: ['ra'],
-            cooldown: 3,
-            args: false,
-            player: { voice: true, dj: true, active: true, djPerm: null },
-            permissions: {
-                dev: false,
-                client: ['SendMessages', 'ViewChannel', 'EmbedLinks'],
-                user: [],
-            },
-            slashCommand: true,
-            options: [],
-        });
-    }
-
-    public async run(client: BootstrapClient, ctx: Context): Promise<unknown> {
-        const guild = ctx.guild;
-        if (!guild) return;
-        const player = client.queue.get(guild.id);
-        if (!player?.current || !player.queue.length) {
-            return await ctx.sendMessage({
-                embeds: [
-                    client
-                        .embed()
-                        .setColor(client.color.red)
-                        .setDescription(tr(ctx, 'longtail:music.removeabsent.empty')),
-                ],
-            });
-        }
+export default defineMusicCommand({
+    name: 'removeabsent',
+    description: {
+        content: 'Removes tracks requested by users not in the voice channel',
+        usage: 'removeabsent',
+        examples: ['removeabsent'],
+    },
+    aliases: ['ra'],
+    requireQueue: 1,
+    run: async ({ client, ctx, guild, player }) => {
         const channel = player.voiceId ? guild.channels.cache.get(player.voiceId) : null;
         if (
             !channel ||
@@ -79,5 +51,5 @@ export default class RemoveAbsent extends Command {
                     ),
             ],
         });
-    }
-}
+    },
+});

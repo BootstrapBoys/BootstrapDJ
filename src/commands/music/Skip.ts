@@ -7,7 +7,6 @@ export default defineMusicCommand({
     description: { content: 'Skips the current song', examples: ['skip'], usage: 'skip' },
     aliases: ['sk'],
     run: async ({ client, ctx, player }) => {
-        if (!player) return;
         const current = player.current;
         if (!player.queue.length && !current) {
             return await replyFail(client, ctx, tr(ctx, 'commands:core.noQueue'));

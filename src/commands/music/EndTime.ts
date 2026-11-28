@@ -1,7 +1,7 @@
 import { ApplicationCommandOptionType } from 'discord.js';
 import type { Player } from 'shoukaku';
 
-import { BootstrapClient, Command, Context } from '../../core/index.js';
+import { defineMusicCommand } from '../../lib/musicCommand.js';
 import { tr } from '../../lib/i18nContext.js';
 import { parseTime } from '../../lib/QueueTools.js';
 
@@ -48,51 +48,25 @@ export function scheduleEndTime(
     pending.set(guildId, { timer, player, listener });
 }
 
-export default class EndTime extends Command {
-    constructor(client: BootstrapClient) {
-        super(client, {
-            name: 'endtime',
-            description: {
-                content: 'Stops the current track at a given time',
-                usage: 'endtime <time>',
-                examples: ['endtime 2:30'],
-            },
-            category: 'music',
-            aliases: ['sendtime', 'stopat'],
-            cooldown: 3,
-            args: true,
-            player: { voice: true, dj: true, active: true, djPerm: null },
-            permissions: {
-                dev: false,
-                client: ['SendMessages', 'ViewChannel', 'EmbedLinks'],
-                user: [],
-            },
-            slashCommand: true,
-            options: [
-                {
-                    name: 'time',
-                    description: 'Where to stop (30s, 1m, 02:30)',
-                    type: ApplicationCommandOptionType.String,
-                    required: true,
-                },
-            ],
-        });
-    }
-
-    public async run(client: BootstrapClient, ctx: Context, args: string[]): Promise<unknown> {
-        const guild = ctx.guild;
-        if (!guild) return;
-        const player = client.queue.get(guild.id);
-        if (!player?.current) {
-            return await ctx.sendMessage({
-                embeds: [
-                    client
-                        .embed()
-                        .setColor(client.color.red)
-                        .setDescription(tr(ctx, 'longtail:music.nothingPlaying')),
-                ],
-            });
-        }
+export default defineMusicCommand({
+    name: 'endtime',
+    description: {
+        content: 'Stops the current track at a given time',
+        usage: 'endtime <time>',
+        examples: ['endtime 2:30'],
+    },
+    aliases: ['sendtime', 'stopat'],
+    args: true,
+    requireTrack: true,
+    options: [
+        {
+            name: 'time',
+            description: 'Where to stop (30s, 1m, 02:30)',
+            type: ApplicationCommandOptionType.String,
+            required: true,
+        },
+    ],
+    run: async ({ client, ctx, guild, player, current, args }) => {
         const end = parseTime(args.join(' '));
         if (!end && end !== 0) {
             return await ctx.sendMessage({
@@ -104,7 +78,7 @@ export default class EndTime extends Command {
                 ],
             });
         }
-        const duration = player.current.info.length;
+        const duration = current.info.length;
         const target = duration > 0 ? Math.min(duration, end) : end;
         const position = player.player.position;
         if (target <= position) {
@@ -136,5 +110,5 @@ export default class EndTime extends Command {
                     ),
             ],
         });
-    }
-}
+    },
+});

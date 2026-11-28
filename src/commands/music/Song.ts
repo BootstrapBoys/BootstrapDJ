@@ -1,47 +1,34 @@
 import { ApplicationCommandOptionType } from 'discord.js';
 import { Track } from 'shoukaku';
 
-import { BootstrapClient, Command, Context } from '../../core/index.js';
+import { defineMusicCommand } from '../../lib/musicCommand.js';
 import { tr } from '../../lib/i18nContext.js';
 import { resolveSearchEngine } from '../../lib/SearchEngine.js';
 
-export default class Song extends Command {
-    constructor(client: BootstrapClient) {
-        super(client, {
-            name: 'song',
-            description: {
-                content: 'Shows information about the current or searched song',
-                usage: 'song [query]',
-                examples: ['song', 'song The Search NF'],
-            },
-            category: 'music',
-            aliases: ['songinfo'],
-            cooldown: 3,
-            args: false,
-            defer: true,
-            player: { voice: false, dj: false, active: false, djPerm: null },
-            permissions: {
-                dev: false,
-                client: ['SendMessages', 'ViewChannel', 'EmbedLinks'],
-                user: [],
-            },
-            slashCommand: true,
-            options: [
-                {
-                    name: 'query',
-                    description: 'Song to look up; defaults to the current track',
-                    type: ApplicationCommandOptionType.String,
-                    required: false,
-                },
-            ],
-        });
-    }
-
-    public async run(client: BootstrapClient, ctx: Context, args: string[]): Promise<unknown> {
-        const guild = ctx.guild;
-        if (!guild) return;
+export default defineMusicCommand({
+    name: 'song',
+    description: {
+        content: 'Shows information about the current or searched song',
+        usage: 'song [query]',
+        examples: ['song', 'song The Search NF'],
+    },
+    aliases: ['songinfo'],
+    defer: true,
+    voice: false,
+    dj: false,
+    active: false,
+    requirePlayer: false,
+    options: [
+        {
+            name: 'query',
+            description: 'Song to look up; defaults to the current track',
+            type: ApplicationCommandOptionType.String,
+            required: false,
+        },
+    ],
+    run: async ({ client, ctx, player, args }) => {
         const query = args.join(' ').trim();
-        let track: Track | null = client.queue.get(guild.id)?.current ?? null;
+        let track: Track | null = player?.current ?? null;
         if (query) {
             if (!client.queue.hasNode) {
                 return await ctx.sendMessage({
@@ -96,5 +83,5 @@ export default class Song extends Command {
                     ),
             ],
         });
-    }
-}
+    },
+});

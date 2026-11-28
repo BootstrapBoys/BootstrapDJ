@@ -1,71 +1,45 @@
 import { ApplicationCommandOptionType } from 'discord.js';
 
-import { BootstrapClient, Command, Context } from '../../core/index.js';
+import { defineMusicCommand } from '../../lib/musicCommand.js';
 import { parseFlagArgs } from '../../lib/flagArgs.js';
 import { tr } from '../../lib/i18nContext.js';
 import { SortDirection, SortField, sortQueue } from '../../lib/QueueTools.js';
 
-export default class Sort extends Command {
-    constructor(client: BootstrapClient) {
-        super(client, {
-            name: 'sort',
-            description: {
-                content: 'Sorts the queued tracks',
-                usage: 'sort <by> [order]',
-                examples: ['sort by:title order:asc'],
-            },
-            category: 'music',
-            aliases: ['sortqueue'],
-            cooldown: 3,
-            args: false,
-            player: { voice: true, dj: true, active: true, djPerm: null },
-            permissions: {
-                dev: false,
-                client: ['SendMessages', 'ViewChannel', 'EmbedLinks'],
-                user: [],
-            },
-            slashCommand: true,
-            options: [
-                {
-                    name: 'by',
-                    description: 'Field to sort by',
-                    type: ApplicationCommandOptionType.String,
-                    required: true,
-                    choices: [
-                        { name: 'Title', value: 'title' },
-                        { name: 'Author', value: 'author' },
-                        { name: 'Duration', value: 'duration' },
-                        { name: 'Requester', value: 'requester' },
-                    ],
-                },
-                {
-                    name: 'order',
-                    description: 'Sort direction',
-                    type: ApplicationCommandOptionType.String,
-                    required: false,
-                    choices: [
-                        { name: 'Ascending', value: 'asc' },
-                        { name: 'Descending', value: 'desc' },
-                    ],
-                },
+export default defineMusicCommand({
+    name: 'sort',
+    description: {
+        content: 'Sorts the queued tracks',
+        usage: 'sort <by> [order]',
+        examples: ['sort by:title order:asc'],
+    },
+    aliases: ['sortqueue'],
+    requireQueue: 1,
+    queueEmptyKey: 'longtail:music.sortNoQueue',
+    options: [
+        {
+            name: 'by',
+            description: 'Field to sort by',
+            type: ApplicationCommandOptionType.String,
+            required: true,
+            choices: [
+                { name: 'Title', value: 'title' },
+                { name: 'Author', value: 'author' },
+                { name: 'Duration', value: 'duration' },
+                { name: 'Requester', value: 'requester' },
             ],
-        });
-    }
-
-    public async run(client: BootstrapClient, ctx: Context, args: string[]): Promise<unknown> {
-        const guild = ctx.guild;
-        if (!guild) return;
-        const player = client.queue.get(guild.id);
-        if (!player?.current || !player.queue.length) {
-            return await ctx.sendMessage({
-                embeds: [
-                    client
-                        .embed()
-                        .setColor(client.color.red)
-                        .setDescription(tr(ctx, 'longtail:music.sortNoQueue')),
-                ],
-            });
-        }
+        },
+        {
+            name: 'order',
+            description: 'Sort direction',
+            type: ApplicationCommandOptionType.String,
+            required: false,
+            choices: [
+                { name: 'Ascending', value: 'asc' },
+                { name: 'Descending', value: 'desc' },
+            ],
+        },
+    ],
+    run: async ({ client, ctx, player, args }) => {
         const flags = parseFlagArgs(args, ['by', 'order']);
         const field = (
             ctx.isInteraction
@@ -111,5 +85,5 @@ export default class Sort extends Command {
                     ),
             ],
         });
-    }
-}
+    },
+});

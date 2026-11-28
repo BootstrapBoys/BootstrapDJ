@@ -1,43 +1,33 @@
 import { ApplicationCommandOptionType } from 'discord.js';
 import { LoadType } from 'shoukaku';
 
-import { BootstrapClient, Command, Context } from '../../core/index.js';
+import { defineMusicCommand } from '../../lib/musicCommand.js';
 import { tr } from '../../lib/i18nContext.js';
 import { resolveSearchEngine } from '../../lib/SearchEngine.js';
 
-export default class PlaylistSearch extends Command {
-    constructor(client: BootstrapClient) {
-        super(client, {
-            name: 'playlistsearch',
-            description: {
-                content: 'Shows tracks from a matching playlist',
-                usage: 'playlistsearch <query>',
-                examples: ['playlistsearch lofi beats'],
-            },
-            category: 'music',
-            aliases: ['plsearch', 'searchplaylist'],
-            cooldown: 3,
-            args: true,
-            defer: true,
-            player: { voice: false, dj: false, active: false, djPerm: null },
-            permissions: {
-                dev: false,
-                client: ['SendMessages', 'ViewChannel', 'EmbedLinks'],
-                user: [],
-            },
-            slashCommand: true,
-            options: [
-                {
-                    name: 'query',
-                    description: 'Playlist name or URL',
-                    type: ApplicationCommandOptionType.String,
-                    required: true,
-                },
-            ],
-        });
-    }
-
-    public async run(client: BootstrapClient, ctx: Context, args: string[]): Promise<unknown> {
+export default defineMusicCommand({
+    name: 'playlistsearch',
+    description: {
+        content: 'Shows tracks from a matching playlist',
+        usage: 'playlistsearch <query>',
+        examples: ['playlistsearch lofi beats'],
+    },
+    aliases: ['plsearch', 'searchplaylist'],
+    args: true,
+    defer: true,
+    voice: false,
+    dj: false,
+    active: false,
+    requirePlayer: false,
+    options: [
+        {
+            name: 'query',
+            description: 'Playlist name or URL',
+            type: ApplicationCommandOptionType.String,
+            required: true,
+        },
+    ],
+    run: async ({ client, ctx, args }) => {
         const query = args.join(' ').trim();
         if (!query) {
             return await ctx.sendMessage({
@@ -105,5 +95,5 @@ export default class PlaylistSearch extends Command {
                     ),
             ],
         });
-    }
-}
+    },
+});

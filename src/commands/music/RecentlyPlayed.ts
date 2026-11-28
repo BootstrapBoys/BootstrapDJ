@@ -1,34 +1,19 @@
-import { BootstrapClient, Command, Context } from '../../core/index.js';
+import { defineMusicCommand } from '../../lib/musicCommand.js';
 import { tr } from '../../lib/i18nContext.js';
 
-export default class RecentlyPlayed extends Command {
-    constructor(client: BootstrapClient) {
-        super(client, {
-            name: 'recentlyplayed',
-            description: {
-                content: 'Shows recently played tracks',
-                usage: 'recentlyplayed',
-                examples: ['recentlyplayed'],
-            },
-            category: 'music',
-            aliases: ['history', 'rp'],
-            cooldown: 3,
-            args: false,
-            player: { voice: false, dj: false, active: false, djPerm: null },
-            permissions: {
-                dev: false,
-                client: ['SendMessages', 'ViewChannel', 'EmbedLinks'],
-                user: [],
-            },
-            slashCommand: true,
-            options: [],
-        });
-    }
-
-    public async run(client: BootstrapClient, ctx: Context): Promise<unknown> {
-        const guild = ctx.guild;
-        if (!guild) return;
-        const player = client.queue.get(guild.id);
+export default defineMusicCommand({
+    name: 'recentlyplayed',
+    description: {
+        content: 'Shows recently played tracks',
+        usage: 'recentlyplayed',
+        examples: ['recentlyplayed'],
+    },
+    aliases: ['history', 'rp'],
+    voice: false,
+    dj: false,
+    active: false,
+    requirePlayer: false,
+    run: async ({ client, ctx, player }) => {
         const history = (player?.history ?? []).slice(-10).reverse();
         if (!history.length) {
             return await ctx.sendMessage({
@@ -57,5 +42,5 @@ export default class RecentlyPlayed extends Command {
                     .setDescription(lines.join('\n').slice(0, 4096)),
             ],
         });
-    }
-}
+    },
+});

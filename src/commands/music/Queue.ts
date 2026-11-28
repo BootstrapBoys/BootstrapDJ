@@ -65,7 +65,6 @@ export default defineMusicCommand({
     dj: false,
     ephemeral: false,
     run: async ({ client, ctx, player }) => {
-        if (!player) return;
         const formatTime = (ms: number): string => client.utils.formatTime(ms);
 
         if (player.queue.length === 0) {

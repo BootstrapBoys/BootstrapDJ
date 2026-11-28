@@ -1,7 +1,7 @@
 import { ApplicationCommandOptionType } from 'discord.js';
 import { LoadType } from 'shoukaku';
 
-import { BootstrapClient, Command, Context } from '../../core/index.js';
+import { defineMusicCommand } from '../../lib/musicCommand.js';
 import { tr } from '../../lib/i18nContext.js';
 import { rejectBlacklistedRequester } from '../../lib/SongBlacklist.js';
 
@@ -14,39 +14,29 @@ type RadioStation = {
     bitrate?: number;
 };
 
-export default class Radio extends Command {
-    constructor(client: BootstrapClient) {
-        super(client, {
-            name: 'radio',
-            description: {
-                content: 'Plays an internet radio station by name',
-                usage: 'radio <station>',
-                examples: ['radio lofi', 'radio jazz'],
-            },
-            category: 'music',
-            aliases: ['radiostation'],
-            cooldown: 5,
-            args: true,
-            defer: true,
-            player: { voice: true, dj: false, active: false, djPerm: null },
-            permissions: {
-                dev: false,
-                client: ['SendMessages', 'ViewChannel', 'EmbedLinks'],
-                user: [],
-            },
-            slashCommand: true,
-            options: [
-                {
-                    name: 'station',
-                    description: 'Station name or genre',
-                    type: ApplicationCommandOptionType.String,
-                    required: true,
-                },
-            ],
-        });
-    }
-
-    public async run(client: BootstrapClient, ctx: Context, args: string[]): Promise<unknown> {
+export default defineMusicCommand({
+    name: 'radio',
+    description: {
+        content: 'Plays an internet radio station by name',
+        usage: 'radio <station>',
+        examples: ['radio lofi', 'radio jazz'],
+    },
+    aliases: ['radiostation'],
+    args: true,
+    cooldown: 5,
+    defer: true,
+    dj: false,
+    active: false,
+    requirePlayer: false,
+    options: [
+        {
+            name: 'station',
+            description: 'Station name or genre',
+            type: ApplicationCommandOptionType.String,
+            required: true,
+        },
+    ],
+    run: async ({ client, ctx, player: existing, args }) => {
         const guild = ctx.guild;
         const author = ctx.author;
         if (!guild || !author) return;
@@ -90,7 +80,7 @@ export default class Radio extends Command {
                 ],
             });
         }
-        let player = client.queue.get(guild.id);
+        let player = existing;
         if (!player || player.isStale)
             player = await client.queue.create(guild, ctx.voiceChannel, ctx.channel);
         const res = await client.queue.search(station.url_resolved);
@@ -122,5 +112,5 @@ export default class Radio extends Command {
                     ),
             ],
         });
-    }
-}
+    },
+});

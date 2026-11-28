@@ -1,24 +1,36 @@
 import type { CommandOptions } from '../core/Command.js';
-import type { ApplicationCommandOption, PermissionsString } from 'discord.js';
+import type { ApplicationCommandOption, Guild, PermissionsString } from 'discord.js';
 
-import { BootstrapClient, Command, Context, Dispatcher } from '../core/index.js';
+import { BootstrapClient, Command, Context, Dispatcher, Song } from '../core/index.js';
 import { tr } from './i18nContext.js';
 import { resolvePlayer } from './PlayerResolver.js';
 
 export type MusicRunContext = {
     client: BootstrapClient;
+    guild: Guild;
     ctx: Context;
-    player: Dispatcher | undefined;
     args: string[];
+    /** The dispatcher's current track; non-null when `requireTrack` is declared. */
+    current: Song | null;
 };
 
-export interface MusicCommandDefinition {
+/** A command that declared `requirePlayer: true` always receives a dispatcher. */
+export type MusicPlayerRunContext = MusicRunContext & { player: Dispatcher };
+
+/** A command that declared `requireTrack: true` always receives a live track. */
+export type MusicTrackRunContext = MusicPlayerRunContext & { current: Song };
+
+/** A command that declared `requirePlayer: false` owns the player lifecycle. */
+export type MusicOptionalPlayerRunContext = MusicRunContext & { player: Dispatcher | undefined };
+
+interface MusicCommandDefinitionBase {
     name: string;
     description: CommandOptions['description'];
     aliases?: string[];
     args?: boolean;
     dj?: boolean;
     active?: boolean;
+    cooldown?: number;
     user?: PermissionsString[];
     options?: ApplicationCommandOption[];
     slashCommand?: boolean;
@@ -26,21 +38,71 @@ export interface MusicCommandDefinition {
     defer?: boolean;
     voice?: boolean;
     clientPermissions?: PermissionsString[];
-    /** Defaults to true; Join/Leave opt out because they create or destroy the player. */
-    requirePlayer?: boolean;
-    run: (input: MusicRunContext) => Promise<unknown>;
+    /** Minimum number of queued tracks required before `run`; 0 means none. */
+    requireQueue?: number;
+    /** Copy for the queue precondition; defaults to `longtail:music.queueEmpty`. */
+    queueEmptyKey?: string;
 }
 
-const CLIENT_PERMISSIONS: PermissionsString[] = ['SendMessages', 'ViewChannel', 'EmbedLinks'];
+export interface MusicCommandDefinition extends MusicCommandDefinitionBase {
+    /** Defaults to true; Join/Leave and the play commands opt out. */
+    requirePlayer?: true;
+    requireTrack?: false;
+    run: (input: MusicPlayerRunContext) => Promise<unknown>;
+}
+
+export interface MusicTrackCommandDefinition extends MusicCommandDefinitionBase {
+    requirePlayer?: true;
+    requireTrack: true;
+    run: (input: MusicTrackRunContext) => Promise<unknown>;
+}
+
+export interface OptionalPlayerMusicCommandDefinition extends MusicCommandDefinitionBase {
+    requirePlayer: false;
+    requireTrack?: false;
+    run: (input: MusicOptionalPlayerRunContext) => Promise<unknown>;
+}
+
+export interface OptionalPlayerTrackCommandDefinition extends MusicCommandDefinitionBase {
+    requirePlayer: false;
+    requireTrack: true;
+    run: (input: MusicTrackRunContext) => Promise<unknown>;
+}
+
+type ResolvedRunInput = MusicRunContext & {
+    player: Dispatcher | undefined;
+};
+
+function reject(client: BootstrapClient, ctx: Context, key: string): Promise<unknown> {
+    return ctx.sendMessage({
+        embeds: [client.embed().setColor(client.color.red).setDescription(tr(ctx, key))],
+    });
+}
 
 /**
  * Build a standard music command from one behavior function.
  *
- * Guild resolution, player lookup, permission metadata, and slash plumbing are
- * identical across the control surface; this factory keeps those concerns in
- * one place and leaves each file responsible only for its action.
+ * Guild resolution, player lookup, permission metadata, preconditions and slash
+ * plumbing are identical across the control surface; this factory keeps those
+ * concerns in one place and leaves each file responsible only for its action.
  */
-export function defineMusicCommand(definition: MusicCommandDefinition): typeof Command {
+export function defineMusicCommand(definition: MusicCommandDefinition): typeof Command;
+export function defineMusicCommand(definition: MusicTrackCommandDefinition): typeof Command;
+export function defineMusicCommand(
+    definition: OptionalPlayerMusicCommandDefinition
+): typeof Command;
+export function defineMusicCommand(
+    definition: OptionalPlayerTrackCommandDefinition
+): typeof Command;
+export function defineMusicCommand(
+    definition:
+        | MusicCommandDefinition
+        | MusicTrackCommandDefinition
+        | OptionalPlayerMusicCommandDefinition
+        | OptionalPlayerTrackCommandDefinition
+): typeof Command {
+    const runCommand = definition.run as unknown as (input: ResolvedRunInput) => Promise<unknown>;
+
     return class extends Command {
         public constructor(client: BootstrapClient) {
             super(client, {
@@ -48,7 +110,7 @@ export function defineMusicCommand(definition: MusicCommandDefinition): typeof C
                 description: definition.description,
                 category: 'music',
                 aliases: definition.aliases ?? [],
-                cooldown: 3,
+                cooldown: definition.cooldown ?? 3,
                 args: definition.args ?? false,
                 player: {
                     voice: definition.voice ?? true,
@@ -58,7 +120,7 @@ export function defineMusicCommand(definition: MusicCommandDefinition): typeof C
                 },
                 permissions: {
                     dev: false,
-                    client: definition.clientPermissions ?? CLIENT_PERMISSIONS,
+                    client: definition.clientPermissions,
                     user: definition.user ?? [],
                 },
                 slashCommand: definition.slashCommand ?? true,
@@ -69,24 +131,37 @@ export function defineMusicCommand(definition: MusicCommandDefinition): typeof C
         }
 
         public async run(client: BootstrapClient, ctx: Context, args: string[]): Promise<unknown> {
-            if (!ctx.guild) return;
-            const player = await resolvePlayer(
-                client,
-                ctx.guild.id,
-                ctx.voiceChannel,
-                ctx.guild.channels?.cache?.get(ctx.channelId) ?? null
-            );
+            const guild = ctx.guild;
+            if (!guild) return;
+
+            // Commands that declare no player rule are pure lookups; a stale
+            // rebuild would reconnect voice for a command that only reads data.
+            const usesPlayer = (definition.voice ?? true) || (definition.active ?? true);
+            const player = usesPlayer
+                ? await resolvePlayer(
+                      client,
+                      guild.id,
+                      ctx.voiceChannel,
+                      guild.channels?.cache?.get(ctx.channelId) ?? null
+                  )
+                : client.queue.get(guild.id);
+
             if (!player && (definition.requirePlayer ?? true)) {
-                return await ctx.sendMessage({
-                    embeds: [
-                        client
-                            .embed()
-                            .setColor(client.color.red)
-                            .setDescription(tr(ctx, 'errors:noPlayer')),
-                    ],
-                });
+                return await reject(client, ctx, 'errors:noPlayer');
             }
-            return await definition.run({ client, ctx, player, args });
+            const current = player?.current ?? null;
+            if (definition.requireTrack && !current) {
+                return await reject(client, ctx, 'longtail:music.nothingPlaying');
+            }
+            const requireQueue = definition.requireQueue ?? 0;
+            if (requireQueue > 0 && (!player || player.queue.length < requireQueue)) {
+                return await reject(
+                    client,
+                    ctx,
+                    definition.queueEmptyKey ?? 'longtail:music.queueEmpty'
+                );
+            }
+            return await runCommand({ client, guild, ctx, args, current, player });
         }
     };
 }

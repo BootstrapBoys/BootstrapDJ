@@ -7,7 +7,6 @@ export default defineMusicCommand({
     description: { content: 'Clears the queue', examples: ['clearqueue'], usage: 'clearqueue' },
     aliases: ['cq', 'clear'],
     run: async ({ client, ctx, player }) => {
-        if (!player) return;
         if (!player.queue.length)
             return await replyFail(client, ctx, tr(ctx, 'commands:core.noQueue'));
 

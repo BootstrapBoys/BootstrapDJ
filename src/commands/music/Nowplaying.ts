@@ -16,7 +16,6 @@ export default defineMusicCommand({
     dj: false,
     ephemeral: false,
     run: async ({ client, ctx, player }) => {
-        if (!player) return;
         const track = player.current;
         if (!track) return await replyFail(client, ctx, tr(ctx, 'commands:core.nothingPlaying'));
 

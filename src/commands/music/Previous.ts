@@ -1,35 +1,17 @@
-import { BootstrapClient, Command, Context } from '../../core/index.js';
+import { defineMusicCommand } from '../../lib/musicCommand.js';
 import { tr } from '../../lib/i18nContext.js';
 
-export default class Previous extends Command {
-    constructor(client: BootstrapClient) {
-        super(client, {
-            name: 'previous',
-            description: {
-                content: 'Plays the previous track again',
-                usage: 'previous',
-                examples: ['previous'],
-            },
-            category: 'music',
-            aliases: ['prev'],
-            cooldown: 3,
-            args: false,
-            player: { voice: true, dj: false, active: true, djPerm: null },
-            permissions: {
-                dev: false,
-                client: ['SendMessages', 'ViewChannel', 'EmbedLinks'],
-                user: [],
-            },
-            slashCommand: true,
-            options: [],
-        });
-    }
-
-    public async run(client: BootstrapClient, ctx: Context): Promise<unknown> {
-        const guild = ctx.guild;
-        if (!guild) return;
-        const player = client.queue.get(guild.id);
-        if (!player?.previous) {
+export default defineMusicCommand({
+    name: 'previous',
+    description: {
+        content: 'Plays the previous track again',
+        usage: 'previous',
+        examples: ['previous'],
+    },
+    aliases: ['prev'],
+    dj: false,
+    run: async ({ client, ctx, player }) => {
+        if (!player.previous) {
             return await ctx.sendMessage({
                 embeds: [
                     client
@@ -49,5 +31,5 @@ export default class Previous extends Command {
                     .setDescription(tr(ctx, 'longtail:music.previous.goingBack', { title })),
             ],
         });
-    }
-}
+    },
+});

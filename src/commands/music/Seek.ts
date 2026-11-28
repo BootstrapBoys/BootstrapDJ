@@ -24,8 +24,6 @@ export default defineMusicCommand({
         },
     ],
     run: async ({ client, ctx, player, args }) => {
-        if (!player) return;
-
         const time = parseTime(args.join(' '));
         if (time === null)
             return await replyFail(client, ctx, tr(ctx, 'commands:core.invalidTime'));

@@ -25,8 +25,6 @@ export default defineMusicCommand({
         },
     ],
     run: async ({ client, ctx, player, args }) => {
-        if (!player) return;
-
         const volume = Number(args[0]);
         if (!Number.isFinite(volume))
             return await replyFail(client, ctx, tr(ctx, 'commands:core.volumeInvalid'));
