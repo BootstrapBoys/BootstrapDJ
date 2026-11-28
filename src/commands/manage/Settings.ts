@@ -122,6 +122,21 @@ export default class Settings extends Command {
         value: string
     ): Promise<unknown> {
         const current = await client.db.getAutoplaySetting(guildId).catch(() => null);
+        // The reset form carries no value, so it must be handled before the
+        // status branch: `settings autoplayreset` used to print the status and
+        // never delete the override.
+        if (key === 'autoplayreset') {
+            await client.db.deleteAutoplaySetting(guildId);
+            return await ctx.sendMessage({
+                embeds: [
+                    client
+                        .embed()
+                        .setColor(client.color.green)
+                        .setDescription(this.copy(ctx, 'autoplayRemoved')),
+                ],
+            });
+        }
+
         if (!value) {
             const source = current?.source ?? this.copy(ctx, 'sourceEnv');
             const seeds =
@@ -137,18 +152,6 @@ export default class Settings extends Command {
                                 client.config.autoplaySeed || this.copy(ctx, 'none')
                             }\``
                         ),
-                ],
-            });
-        }
-
-        if (key === 'autoplayreset') {
-            await client.db.deleteAutoplaySetting(guildId);
-            return await ctx.sendMessage({
-                embeds: [
-                    client
-                        .embed()
-                        .setColor(client.color.green)
-                        .setDescription(this.copy(ctx, 'autoplayRemoved')),
                 ],
             });
         }
