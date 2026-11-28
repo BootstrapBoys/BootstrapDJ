@@ -1,6 +1,5 @@
 import { Song } from '../core/Dispatcher.js';
 
-export type SortField = 'title' | 'author' | 'duration' | 'requester';
 export type SortDirection = 'asc' | 'desc';
 
 /** Stable identity used by queue tools; mirrors the dispatcher's dedupe rules. */
@@ -16,27 +15,38 @@ export function requesterId(track: Song): string {
     return requester?.id ?? 'unknown';
 }
 
-function fieldValue(track: Song, field: SortField): string | number {
-    switch (field) {
-        case 'title':
-            return track.info?.title ?? '';
-        case 'author':
-            return track.info?.author ?? '';
-        case 'duration':
-            return track.info?.length ?? 0;
-        case 'requester':
-            return requesterId(track);
-    }
+type SortFieldSpec = {
+    label: string;
+    extract: (track: Song) => string | number;
+};
+
+/**
+ * The one sortable-field table: the `SortField` union, the extractor and the `/sort`
+ * choices all derive from it, so adding a field is a single row.
+ */
+export const SORT_FIELDS = {
+    title: { label: 'Title', extract: (track: Song) => track.info?.title ?? '' },
+    author: { label: 'Author', extract: (track: Song) => track.info?.author ?? '' },
+    duration: { label: 'Duration', extract: (track: Song) => track.info?.length ?? 0 },
+    requester: { label: 'Requester', extract: requesterId },
+} satisfies Record<string, SortFieldSpec>;
+
+export type SortField = keyof typeof SORT_FIELDS;
+
+/** True only for fields the table declares, so callers never cast their input. */
+export function isSortField(value: string | null | undefined): value is SortField {
+    return typeof value === 'string' && Object.prototype.hasOwnProperty.call(SORT_FIELDS, value);
 }
 
 /** Stable sort; current order is preserved for equal keys. */
 export function sortQueue(queue: Song[], field: SortField, direction: SortDirection): Song[] {
     const sign = direction === 'asc' ? 1 : -1;
+    const { extract } = SORT_FIELDS[field];
     return queue
         .map((track, index) => ({ track, index }))
         .sort((left, right) => {
-            const a = fieldValue(left.track, field);
-            const b = fieldValue(right.track, field);
+            const a = extract(left.track);
+            const b = extract(right.track);
             const result =
                 typeof a === 'number' && typeof b === 'number'
                     ? a - b

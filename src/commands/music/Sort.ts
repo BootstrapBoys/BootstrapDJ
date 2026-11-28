@@ -3,7 +3,7 @@ import { ApplicationCommandOptionType } from 'discord.js';
 import { defineMusicCommand } from '../../lib/musicCommand.js';
 import { parseFlagArgs } from '../../lib/flagArgs.js';
 import { tr } from '../../lib/i18nContext.js';
-import { SortDirection, SortField, sortQueue } from '../../lib/QueueTools.js';
+import { isSortField, SORT_FIELDS, SortDirection, sortQueue } from '../../lib/QueueTools.js';
 
 export default defineMusicCommand({
     name: 'sort',
@@ -21,12 +21,10 @@ export default defineMusicCommand({
             description: 'Field to sort by',
             type: ApplicationCommandOptionType.String,
             required: true,
-            choices: [
-                { name: 'Title', value: 'title' },
-                { name: 'Author', value: 'author' },
-                { name: 'Duration', value: 'duration' },
-                { name: 'Requester', value: 'requester' },
-            ],
+            choices: Object.entries(SORT_FIELDS).map(([value, field]) => ({
+                name: field.label,
+                value,
+            })),
         },
         {
             name: 'order',
@@ -41,15 +39,14 @@ export default defineMusicCommand({
     ],
     run: async ({ client, ctx, player, args }) => {
         const flags = parseFlagArgs(args, ['by', 'order']);
-        const field = (
-            ctx.isInteraction
-                ? ctx.interaction?.options.getString('by')
-                : flags.values.get('by') || args[0]
-        ) as SortField | undefined;
+        const requestedField = ctx.isInteraction
+            ? ctx.interaction?.options.getString('by')
+            : flags.values.get('by') || args[0];
+        const field = isSortField(requestedField) ? requestedField : undefined;
         const direction = ((ctx.isInteraction
             ? ctx.interaction?.options.getString('order')
             : flags.values.get('order') || args[1]) ?? 'asc') as SortDirection;
-        if (!field || !['title', 'author', 'duration', 'requester'].includes(field)) {
+        if (!field) {
             return await ctx.sendMessage({
                 embeds: [
                     client
