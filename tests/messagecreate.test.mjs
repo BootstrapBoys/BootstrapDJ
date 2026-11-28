@@ -138,6 +138,21 @@ test('deleteafter=0 reaches the context as an explicit disable', async () => {
     assert.equal(harness.ctx().deleteAfter, 0);
 });
 
+test('an alias shares the cooldown bucket with the command name', async () => {
+    const harness = makeHarness({ content: '!skip' });
+    harness.client.commands.get('skip').cooldown = 5;
+    harness.client.aliases.set('sk', 'skip');
+
+    await harness.event.run(harness.message);
+    assert.deepEqual(harness.counts(), { setupEmitted: 0, commandRuns: 1 });
+
+    harness.message.content = '!sk';
+    await harness.event.run(harness.message);
+
+    assert.equal(harness.counts().commandRuns, 1);
+    assert.match(JSON.stringify(harness.replies), /Please wait/);
+});
+
 test('a command crash replies generically and keeps the raw error in the log', async () => {
     const harness = makeHarness({ content: '!skip' });
     const logged = [];

@@ -150,7 +150,6 @@ export default class InteractionCreate extends Event {
                 channel.permissionsFor(me)?.has(PermissionFlagsBits.ViewChannel) === true,
             settings,
             args: rawArgs.map(option => String(option.value ?? '')),
-            commandKey: interaction.commandName,
             isPrefix: false,
             language: settings.language ?? this.client.config.defaultLanguage,
         });

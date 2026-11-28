@@ -190,7 +190,6 @@ export default class MessageCreate extends Event {
                 await reply({
                     content: `Corrected \`${prefix}${key}\` to \`${prefix}${suggestion}\`.`,
                 });
-                key = suggestion;
             }
         }
         if (!command) return;
@@ -207,7 +206,6 @@ export default class MessageCreate extends Event {
                 message.channel.permissionsFor(me)?.has(PermissionFlagsBits.ViewChannel) === true,
             settings,
             args,
-            commandKey: key,
             isPrefix: true,
             language: settings.language ?? this.client.config.defaultLanguage,
         });

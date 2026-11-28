@@ -69,7 +69,6 @@ function makeInput(overrides = {}) {
         canViewChannel: true,
         settings: {},
         args: ['song'],
-        commandKey: command.name,
         isPrefix: true,
         ...overrides,
     };
@@ -323,4 +322,16 @@ test('gate enforces cooldown and mention bans', async () => {
 
     const mentions = await evaluateCommand(makeInput({ args: ['@everyone'] }));
     assert.match(mentions.response.content, /mention everyone/);
+});
+
+test('gate charges no cooldown for a mention refusal', async () => {
+    const command = makeCommand({ cooldown: 5 });
+    const client = makeClient();
+
+    const refused = await evaluateCommand(makeInput({ command, client, args: ['@everyone'] }));
+    assert.equal(refused.ok, false);
+    assert.match(refused.response.content, /mention everyone/);
+    assert.equal(client.cooldown.size, 0);
+
+    assert.deepEqual(await evaluateCommand(makeInput({ command, client })), { ok: true });
 });

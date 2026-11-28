@@ -33,8 +33,6 @@ export interface GateInput {
     canViewChannel: boolean;
     settings: Record<string, string>;
     args: readonly string[];
-    /** Prefix uses the typed alias; slash uses the registered command name. */
-    commandKey: string;
     isPrefix: boolean;
     /** Resolved guild locale; defaults to the process fallback. */
     language?: string;
@@ -224,10 +222,15 @@ export async function evaluateCommand(input: GateInput): Promise<GateResult> {
         return { ok: false, response: { embeds: [embed] } };
     }
 
-    let timestamps = client.cooldown.get(input.commandKey);
+    if (args.some(arg => arg.includes('@everyone') || arg.includes('@here'))) {
+        return deny(t('errors:gate.everyone'));
+    }
+
+    // One bucket per command, so every spelling of it shares the cooldown.
+    let timestamps = client.cooldown.get(command.name);
     if (!timestamps) {
         timestamps = new Collection<string, number>();
-        client.cooldown.set(input.commandKey, timestamps);
+        client.cooldown.set(command.name, timestamps);
     }
     const now = Date.now();
     const cooldownAmount = Math.floor(command.cooldown ?? 3) * 1000;
@@ -241,16 +244,12 @@ export async function evaluateCommand(input: GateInput): Promise<GateResult> {
             return deny(
                 t('errors:gate.cooldown', {
                     seconds: timeLeft.toFixed(1),
-                    command: input.commandKey,
+                    command: command.name,
                 })
             );
         }
         timestamps.set(member.id, now);
         setTimeout(() => timestamps?.delete(member.id), cooldownAmount);
-    }
-
-    if (args.some(arg => arg.includes('@everyone') || arg.includes('@here'))) {
-        return deny(t('errors:gate.everyone'));
     }
 
     return { ok: true };
