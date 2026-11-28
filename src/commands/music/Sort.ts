@@ -1,5 +1,6 @@
 import { ApplicationCommandOptionType } from 'discord.js';
 
+import { readStringOption } from '../../core/Context.js';
 import { defineMusicCommand } from '../../lib/musicCommand.js';
 import { parseFlagArgs } from '../../lib/flagArgs.js';
 import { tr } from '../../lib/i18nContext.js';
@@ -39,13 +40,17 @@ export default defineMusicCommand({
     ],
     run: async ({ client, ctx, player, args }) => {
         const flags = parseFlagArgs(args, ['by', 'order']);
-        const requestedField = ctx.isInteraction
-            ? ctx.interaction?.options.getString('by')
-            : flags.values.get('by') || args[0];
+        const requestedField = readStringOption(
+            ctx,
+            'by',
+            () => flags.values.get('by') || args[0] || null
+        );
         const field = isSortField(requestedField) ? requestedField : undefined;
-        const direction = ((ctx.isInteraction
-            ? ctx.interaction?.options.getString('order')
-            : flags.values.get('order') || args[1]) ?? 'asc') as SortDirection;
+        const direction = (readStringOption(
+            ctx,
+            'order',
+            () => flags.values.get('order') || args[1] || null
+        ) ?? 'asc') as SortDirection;
         if (!field) {
             return await ctx.sendMessage({
                 embeds: [

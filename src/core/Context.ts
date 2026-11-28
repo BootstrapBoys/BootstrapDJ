@@ -1,5 +1,6 @@
 import {
     APIInteractionGuildMember,
+    Attachment,
     BaseMessageOptions,
     ChatInputCommandInteraction,
     type Client,
@@ -39,13 +40,70 @@ function readOptionValue(option: unknown): string {
     return JSON.stringify(value) ?? '';
 }
 
+/** A context reduced to the field that typed option reads need. */
+export type OptionContext = Pick<Context, 'interaction'>;
+
+/**
+ * Typed option accessors.
+ *
+ * Slash options arrive typed, while prefix commands carry raw words, mentions
+ * and attachments; each command therefore passes its own prefix form as a
+ * resolver. The resolver runs only when there is no interaction, which keeps
+ * prefix-only work (a user fetch, an attachment lookup) off the slash path.
+ * They take the `interaction` slice rather than the whole class so structural
+ * callers, such as test doubles, only have to model transport.
+ */
+export function readStringOption(
+    ctx: OptionContext,
+    name: string,
+    prefix: () => string | null = () => null
+): string | null {
+    const interaction = ctx.interaction;
+    if (interaction) return interaction.options.getString(name);
+    return prefix();
+}
+
+/** Several named string options in declaration order; see readStringOption. */
+export function readStringOptions(
+    ctx: OptionContext,
+    names: readonly string[],
+    prefix: () => string[] = () => []
+): string[] {
+    const interaction = ctx.interaction;
+    if (interaction) return names.map(name => interaction.options.getString(name) ?? '');
+    return prefix();
+}
+
+/** A user option; the prefix resolver may fetch the mentioned member. */
+export async function readUserOption(
+    ctx: OptionContext,
+    name: string,
+    prefix: () => User | null | Promise<User | null> = () => null
+): Promise<User | null> {
+    const interaction = ctx.interaction;
+    if (interaction) return interaction.options.getUser(name);
+    return await prefix();
+}
+
+/** An attachment option; prefix uploads arrive on the invoking message. */
+export function readAttachmentOption(
+    ctx: OptionContext,
+    name: string,
+    prefix: () => Attachment | null = () => null
+): Attachment | null {
+    const interaction = ctx.interaction;
+    if (interaction) return interaction.options.getAttachment(name);
+    return prefix();
+}
+
 /**
  * One reply surface for slash commands and prefix commands.
  *
- * The transport still matters in three places, and only here: whether a first
- * reply is deferred, whether a slash response is private, and whether a
- * message can be deleted later. Commands see a single API and never inspect
- * `interaction` vs `message` themselves.
+ * The transport still matters in four places, and only in this module: typed
+ * option values (the accessors above), whether a first reply is deferred,
+ * whether a slash response is private, and whether a message can be deleted
+ * later. Commands see a single API and never inspect `interaction` vs
+ * `message` themselves.
  */
 export default class Context {
     public ctx: CommandInteraction | Message;

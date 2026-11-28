@@ -1,17 +1,12 @@
-import { ApplicationCommandOptionType, type Attachment } from 'discord.js';
+import { ApplicationCommandOptionType } from 'discord.js';
 
+import { readAttachmentOption } from '../../core/Context.js';
 import { defineMusicCommand, type MusicRunContext } from '../../lib/musicCommand.js';
 import { tr } from '../../lib/i18nContext.js';
 import { runPlayRequest } from '../../lib/PlayRequest.js';
 
 /** Discord's standard non-boosted attachment ceiling. */
 const MAX_LOCAL_ATTACHMENT_BYTES = 25 * 1024 * 1024;
-
-function attachmentFrom(ctx: MusicRunContext['ctx']): Attachment | undefined {
-    return ctx.isInteraction
-        ? (ctx.interaction?.options.getAttachment('file') ?? undefined)
-        : ctx.message?.attachments.first();
-}
 
 async function reject(
     client: MusicRunContext['client'],
@@ -46,7 +41,9 @@ export default defineMusicCommand({
         },
     ],
     run: async ({ client, ctx }) => {
-        const attachment = attachmentFrom(ctx);
+        const attachment =
+            readAttachmentOption(ctx, 'file', () => ctx.message?.attachments.first() ?? null) ??
+            undefined;
         if (!attachment) {
             return await reject(client, ctx, tr(ctx, 'longtail:music.playlocal.attachFile'));
         }

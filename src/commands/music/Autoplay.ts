@@ -1,5 +1,6 @@
 import { ApplicationCommandOptionType } from 'discord.js';
 
+import { readStringOptions } from '../../core/Context.js';
 import { defineMusicCommand } from '../../lib/musicCommand.js';
 import { tr } from '../../lib/i18nContext.js';
 import { replyFail, replyOk } from '../../lib/reply.js';
@@ -46,11 +47,9 @@ export default defineMusicCommand({
         const guild = ctx.guild;
         if (!guild) return;
 
-        const seeds = ctx.isInteraction
-            ? SEED_OPTIONS.map(
-                  name => ctx.interaction?.options.getString(name)?.trim() ?? ''
-              ).filter(Boolean)
-            : seedsFromArguments(args);
+        const seeds = readStringOptions(ctx, SEED_OPTIONS, () => seedsFromArguments(args))
+            .map(seed => seed.trim())
+            .filter(Boolean);
         const label = seeds.join(', ');
 
         if (!client.queue.hasNode) {

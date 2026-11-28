@@ -1,5 +1,6 @@
 import { ApplicationCommandOptionType } from 'discord.js';
 
+import { readUserOption } from '../../core/Context.js';
 import { defineMusicCommand } from '../../lib/musicCommand.js';
 import { tr } from '../../lib/i18nContext.js';
 import { requesterFilter } from '../../lib/QueueTools.js';
@@ -23,9 +24,9 @@ export default defineMusicCommand({
         },
     ],
     run: async ({ client, ctx, player, args }) => {
-        const target = ctx.isInteraction
-            ? ctx.interaction?.options.getUser('user')
-            : await client.users.fetch(String(args[0]).replace(/[<@!>]/g, '')).catch(() => null);
+        const target = await readUserOption(ctx, 'user', () =>
+            client.users.fetch(String(args[0]).replace(/[<@!>]/g, '')).catch(() => null)
+        );
         if (!target) {
             return await ctx.sendMessage({
                 embeds: [

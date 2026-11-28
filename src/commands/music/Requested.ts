@@ -1,5 +1,6 @@
 import { ApplicationCommandOptionType } from 'discord.js';
 
+import { readUserOption } from '../../core/Context.js';
 import { defineMusicCommand } from '../../lib/musicCommand.js';
 import { tr } from '../../lib/i18nContext.js';
 
@@ -25,9 +26,12 @@ export default defineMusicCommand({
         },
     ],
     run: async ({ client, ctx, player }) => {
-        const target = ctx.isInteraction
-            ? (ctx.interaction?.options.getUser('user') ?? ctx.author)
-            : (ctx.message?.mentions.users.first() ?? ctx.author);
+        const target =
+            (await readUserOption(
+                ctx,
+                'user',
+                () => ctx.message?.mentions.users.first() ?? null
+            )) ?? ctx.author;
         if (!target) return;
         const tracks = player.queue.filter(track => {
             const requester = track.info.requester as { id?: string } | undefined;
