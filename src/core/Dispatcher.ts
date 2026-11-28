@@ -351,13 +351,6 @@ export default class Dispatcher {
             }));
     }
 
-    /** Retained for direct callers; the process batcher uses listenerStatsRows(). */
-    public async sampleListeners(): Promise<void> {
-        const rows = this.listenerStatsRows();
-        if (!rows.length) return;
-        await this.client.db.recordListenerStatsBulk(this.guildId, rows).catch(() => {});
-    }
-
     public armIdleTimeout(seconds: number): void {
         this.coordinator.armIdleTimeout(seconds);
     }
