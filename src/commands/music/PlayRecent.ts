@@ -1,10 +1,10 @@
 import { ApplicationCommandOptionType } from 'discord.js';
 
-import { fromSaved, SavedTrack } from '../../core/Dispatcher.js';
 import { defineMusicCommand } from '../../lib/musicCommand.js';
 import { tr } from '../../lib/i18nContext.js';
 import { checkTrack, getPlayLimits } from '../../lib/PlayLimits.js';
 import { trackIdentity } from '../../lib/QueueTools.js';
+import { readRecentPlayback } from '../../lib/RecentTracks.js';
 
 export default defineMusicCommand({
     name: 'playrecent',
@@ -37,24 +37,9 @@ export default defineMusicCommand({
         const count = Math.min(20, Math.max(1, Number(args[0]) || 5));
         // Fetch one extra row because the currently playing track is recorded
         // as recent when it starts, but should not be re-queued behind itself.
-        // Prefer the durable table; fall back to the in-memory dispatcher
-        // history for rows written before the table existed.
-        const stored = await client.db.getRecentTracks(guild.id, count + 1).catch(() => []);
         const currentId = player.current ? trackIdentity(player.current) : null;
-        const recent = (
-            stored.length
-                ? stored
-                      .map(row => {
-                          try {
-                              return fromSaved(JSON.parse(row.payload) as SavedTrack, author);
-                          } catch {
-                              return null;
-                          }
-                      })
-                      .filter((track): track is NonNullable<typeof track> => Boolean(track))
-                      .reverse()
-                : player.history.slice(-(count + 1))
-        )
+        const recent = (await readRecentPlayback(client, guild.id, player, count + 1, author))
+            .reverse()
             .filter(track => !currentId || trackIdentity(track) !== currentId)
             .slice(-count);
         if (!recent.length) {

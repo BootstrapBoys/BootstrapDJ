@@ -1,5 +1,6 @@
 import { defineMusicCommand } from '../../lib/musicCommand.js';
 import { tr } from '../../lib/i18nContext.js';
+import { readRecentPlayback } from '../../lib/RecentTracks.js';
 
 export default defineMusicCommand({
     name: 'recentlyplayed',
@@ -13,8 +14,10 @@ export default defineMusicCommand({
     dj: false,
     active: false,
     requirePlayer: false,
-    run: async ({ client, ctx, player }) => {
-        const history = (player?.history ?? []).slice(-10).reverse();
+    run: async ({ client, ctx, guild, player }) => {
+        const author = ctx.author;
+        if (!author) return;
+        const history = await readRecentPlayback(client, guild.id, player, 10, author);
         if (!history.length) {
             return await ctx.sendMessage({
                 embeds: [
