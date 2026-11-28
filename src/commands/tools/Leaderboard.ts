@@ -71,6 +71,20 @@ export default class Leaderboard extends Command {
             if (requester?.id) counts.set(requester.id, (counts.get(requester.id) ?? 0) + 1);
         }
         if (!counts.size) {
+            // No attributed requesters is not the same as no data: the game
+            // leaderboard may still have rows, and discarding them made the
+            // command answer "no requests" while wins existed.
+            if (gameLines.length) {
+                return await ctx.sendMessage({
+                    embeds: [
+                        client
+                            .embed()
+                            .setColor(client.color.main)
+                            .setTitle(tr(ctx, 'longtail:tools.leaderboardGameTitle'))
+                            .setDescription(gameLines.join('\n')),
+                    ],
+                });
+            }
             return await ctx.sendMessage({
                 embeds: [
                     client
