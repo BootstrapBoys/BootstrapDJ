@@ -49,6 +49,33 @@ export function buildCommandBody(command: Command): SlashBody {
     return body;
 }
 
+/** The registry as every user-facing list and count sees it. */
+export interface CommandProjection {
+    /** Category → commands, in first-seen order. */
+    groups: Map<string, Command[]>;
+    /** Commands listed across those groups. */
+    count: number;
+}
+
+/**
+ * One view of the loaded registry for help, categories and the utility status
+ * page. Commands without a category and `dev` commands are internal, so they
+ * are neither listed nor counted; the rule lives here rather than in each
+ * surface that renders the registry.
+ */
+export function projectCommands(commands: Iterable<Command>): CommandProjection {
+    const groups = new Map<string, Command[]>();
+    let count = 0;
+    for (const command of commands) {
+        if (!command.category || command.category === 'dev') continue;
+        count += 1;
+        const group = groups.get(command.category);
+        if (group) group.push(command);
+        else groups.set(command.category, [command]);
+    }
+    return { groups, count };
+}
+
 async function register(
     client: BootstrapClient,
     dir: string,

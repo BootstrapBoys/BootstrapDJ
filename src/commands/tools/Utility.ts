@@ -1,11 +1,14 @@
 import {
     type ApplicationCommandOption,
     ApplicationCommandOptionType,
+    type ApplicationCommandSubCommand,
+    type ApplicationCommandSubGroup,
     type ColorResolvable,
 } from 'discord.js';
 
 import { BootstrapClient, Command, Context } from '../../core/index.js';
 import { runGatedCommand } from '../../lib/CommandGate.js';
+import { projectCommands } from '../../lib/CommandManager.js';
 import { tr } from '../../lib/i18nContext.js';
 import {
     addSongBlacklistEntry,
@@ -15,60 +18,88 @@ import {
     SONGBLACKLIST_MAX,
 } from '../../lib/SongBlacklist.js';
 
-const TARGETS: Record<string, string> = {
-    overview: 'info',
-    stats: 'stats',
-    shards: 'shards',
-    categories: 'categories',
-    faq: 'faq',
-    tip: 'tip',
-    premium: 'premium',
-    support: 'support',
-    leaderboard: 'leaderboard',
-    commands: 'commands',
-    dashboard: 'dashboard',
-};
+/** Options a page owns; a page never nests another subcommand. */
+type PageOption = Exclude<
+    ApplicationCommandOption,
+    ApplicationCommandSubCommand | ApplicationCommandSubGroup
+>;
+
+/** The local body a page renders instead of forwarding to a command. */
+type PageRenderer = 'status' | 'dashboard' | 'blacklist';
+
+interface UtilityPage {
+    /** Subcommand name, prefix word and catalog key (`metadata.utility.options.<name>`). */
+    name: string;
+    /** Command the page renders; defaults to the page name. */
+    command?: string;
+    /** Local body for a page no command owns. */
+    render?: PageRenderer;
+    /** Slash description fallback; the catalogs override it by page name. */
+    description?: string;
+    /** Parameters for a page that takes them. */
+    options?: PageOption[];
+}
+
+const DEFAULT_PAGE = 'overview';
+
+/**
+ * The one page list: it builds the slash subcommands, routes both transports
+ * and names the catalog keys, so a page cannot exist in only one of them.
+ */
+const PAGES: readonly UtilityPage[] = [
+    { name: 'overview', command: 'info' },
+    { name: 'stats' },
+    { name: 'shards' },
+    { name: 'categories' },
+    { name: 'faq' },
+    { name: 'tip' },
+    { name: 'premium' },
+    { name: 'support' },
+    { name: 'leaderboard' },
+    { name: 'commands', render: 'status' },
+    { name: 'dashboard', render: 'dashboard' },
+    {
+        name: 'songblacklist',
+        render: 'blacklist',
+        description: 'Blacklist a user from submitting songs (server owner only)',
+        options: [
+            {
+                name: 'user',
+                description: 'User to blacklist or unblacklist',
+                type: ApplicationCommandOptionType.User,
+                required: false,
+            },
+            {
+                name: 'action',
+                description: 'What to do; defaults to list without a user',
+                type: ApplicationCommandOptionType.String,
+                required: false,
+                choices: [
+                    { name: 'add', value: 'add' },
+                    { name: 'remove', value: 'remove' },
+                    { name: 'list', value: 'list' },
+                ],
+            },
+            {
+                name: 'reason',
+                description: 'Why they are blacklisted (optional)',
+                type: ApplicationCommandOptionType.String,
+                required: false,
+                maxLength: 200,
+            },
+        ],
+    },
+];
 
 const BLACKLIST_ACTIONS = new Set(['add', 'remove', 'list']);
 const USER_TOKEN = /^(?:<@!?)?(\d{17,20})>?$/;
 
-const PAGE_OPTIONS: ApplicationCommandOption[] = Object.keys(TARGETS).map(name => ({
-    name,
-    description: `Show ${name}`,
+const PAGE_OPTIONS: ApplicationCommandOption[] = PAGES.map(page => ({
+    name: page.name,
+    description: page.description ?? `Show ${page.name}`,
     type: ApplicationCommandOptionType.Subcommand,
+    ...(page.options ? { options: page.options } : {}),
 }));
-
-const BLACKLIST_OPTION: ApplicationCommandOption = {
-    name: 'songblacklist',
-    description: 'Blacklist a user from submitting songs (server owner only)',
-    type: ApplicationCommandOptionType.Subcommand,
-    options: [
-        {
-            name: 'user',
-            description: 'User to blacklist or unblacklist',
-            type: ApplicationCommandOptionType.User,
-            required: false,
-        },
-        {
-            name: 'action',
-            description: 'What to do; defaults to list without a user',
-            type: ApplicationCommandOptionType.String,
-            required: false,
-            choices: [
-                { name: 'add', value: 'add' },
-                { name: 'remove', value: 'remove' },
-                { name: 'list', value: 'list' },
-            ],
-        },
-        {
-            name: 'reason',
-            description: 'Why they are blacklisted (optional)',
-            type: ApplicationCommandOptionType.String,
-            required: false,
-            maxLength: 200,
-        },
-    ],
-};
 
 export default class Utility extends Command {
     constructor(client: BootstrapClient) {
@@ -90,108 +121,120 @@ export default class Utility extends Command {
                 user: [],
             },
             slashCommand: true,
-            options: [...PAGE_OPTIONS, BLACKLIST_OPTION],
+            options: PAGE_OPTIONS,
         });
     }
 
     public async run(client: BootstrapClient, ctx: Context, args: string[]): Promise<unknown> {
-        const page = (
+        const requested = (
             ctx.isInteraction && ctx.interaction ? ctx.interaction.options.data[0]?.name : args[0]
         )?.toLowerCase();
-        if (page === 'commands') {
-            const guild = ctx.guild;
-            if (!guild) return;
-            const settings = await client.db.getGuildSettings(guild.id);
-            const guildData = await client.db.get(guild.id);
-            const disabled = (settings.disabledcommands ?? '')
-                .split(',')
-                .map(name => name.trim())
-                .filter(Boolean);
-            return await ctx.sendMessage({
-                embeds: [
-                    client
-                        .embed()
-                        .setColor(client.color.main)
-                        .setTitle(tr(ctx, 'longtail:tools.utilityCommandStatusTitle'))
-                        .setDescription(
-                            [
-                                tr(ctx, 'longtail:tools.utilityLoadedCommands', {
-                                    count: client.commands.size,
-                                }),
-                                tr(ctx, 'longtail:tools.utilitySlashCommands', {
-                                    count:
-                                        client.application?.commands.cache.size ??
-                                        tr(ctx, 'longtail:tools.utilityNotSynced'),
-                                }),
-                                tr(ctx, 'longtail:tools.utilityGuildPrefix', {
-                                    prefix: guildData?.prefix ?? client.config.prefix,
-                                }),
-                                tr(ctx, 'longtail:tools.utilityDisabledHere', {
-                                    commands: disabled.length
-                                        ? disabled.map(name => `\`${name}\``).join(', ')
-                                        : tr(ctx, 'longtail:tools.utilityNone'),
-                                }),
-                            ].join('\n')
-                        ),
-                ],
-            });
+        const page = PAGES.find(entry => entry.name === (requested || DEFAULT_PAGE));
+        if (!page) return await this.unknownPage(client, ctx);
+
+        switch (page.render) {
+            case 'status':
+                return await this.commandStatus(client, ctx);
+            case 'dashboard':
+                return await this.dashboard(client, ctx);
+            case 'blacklist':
+                return await this.songBlacklist(client, ctx, args);
         }
-        if (page === 'dashboard') {
-            const configured = client.config.dashboardPublicUrl;
-            let url = '';
-            if (configured) {
-                url = configured;
-            } else if (client.config.dashboardOAuthRedirectUri) {
-                try {
-                    url = new URL(client.config.dashboardOAuthRedirectUri).origin + '/';
-                } catch {
-                    url = '';
-                }
+
+        const command = client.commands.get(page.command ?? page.name);
+        if (!command) return await this.unknownPage(client, ctx);
+        return await runGatedCommand(client, command, ctx, []);
+    }
+
+    private async unknownPage(client: BootstrapClient, ctx: Context): Promise<unknown> {
+        return await ctx.sendMessage({
+            embeds: [
+                client
+                    .embed()
+                    .setColor(client.color.red)
+                    .setDescription(tr(ctx, 'longtail:tools.utilityUnknownPage')),
+            ],
+        });
+    }
+
+    /** `/utility commands`: registry totals and this guild's overrides. */
+    private async commandStatus(client: BootstrapClient, ctx: Context): Promise<unknown> {
+        const guild = ctx.guild;
+        if (!guild) return;
+        const settings = await client.db.getGuildSettings(guild.id);
+        const guildData = await client.db.get(guild.id);
+        const disabled = (settings.disabledcommands ?? '')
+            .split(',')
+            .map(name => name.trim())
+            .filter(Boolean);
+        return await ctx.sendMessage({
+            embeds: [
+                client
+                    .embed()
+                    .setColor(client.color.main)
+                    .setTitle(tr(ctx, 'longtail:tools.utilityCommandStatusTitle'))
+                    .setDescription(
+                        [
+                            tr(ctx, 'longtail:tools.utilityLoadedCommands', {
+                                count: projectCommands(client.commands.values()).count,
+                            }),
+                            tr(ctx, 'longtail:tools.utilitySlashCommands', {
+                                count:
+                                    client.application?.commands.cache.size ??
+                                    tr(ctx, 'longtail:tools.utilityNotSynced'),
+                            }),
+                            tr(ctx, 'longtail:tools.utilityGuildPrefix', {
+                                prefix: guildData?.prefix ?? client.config.prefix,
+                            }),
+                            tr(ctx, 'longtail:tools.utilityDisabledHere', {
+                                commands: disabled.length
+                                    ? disabled.map(name => `\`${name}\``).join(', ')
+                                    : tr(ctx, 'longtail:tools.utilityNone'),
+                            }),
+                        ].join('\n')
+                    ),
+            ],
+        });
+    }
+
+    /** `/utility dashboard`: the configured public URL, when there is one. */
+    private async dashboard(client: BootstrapClient, ctx: Context): Promise<unknown> {
+        const configured = client.config.dashboardPublicUrl;
+        let url = '';
+        if (configured) {
+            url = configured;
+        } else if (client.config.dashboardOAuthRedirectUri) {
+            try {
+                url = new URL(client.config.dashboardOAuthRedirectUri).origin + '/';
+            } catch {
+                url = '';
             }
-            if (!url) {
-                return await ctx.sendMessage({
-                    embeds: [
-                        client
-                            .embed()
-                            .setColor(client.color.red)
-                            .setDescription(
-                                tr(ctx, 'longtail:tools.utilityDashboardNotConfigured')
-                            ),
-                    ],
-                });
-            }
-            return await ctx.sendMessage({
-                embeds: [
-                    client
-                        .embed()
-                        .setColor(client.color.main)
-                        .setTitle(tr(ctx, 'longtail:tools.utilityDashboardTitle'))
-                        .setDescription(
-                            [
-                                tr(ctx, 'longtail:tools.utilityOpenDashboard', { url }),
-                                '',
-                                tr(ctx, 'longtail:tools.utilityDashboardSignIn'),
-                            ].join('\n')
-                        ),
-                ],
-            });
         }
-        if (page === 'songblacklist') {
-            return await this.songBlacklist(client, ctx, args);
-        }
-        const target = page ? TARGETS[page] : 'info';
-        const command = target ? client.commands.get(target) : null;
-        if (!command) {
+        if (!url) {
             return await ctx.sendMessage({
                 embeds: [
                     client
                         .embed()
                         .setColor(client.color.red)
-                        .setDescription(tr(ctx, 'longtail:tools.utilityUnknownPage')),
+                        .setDescription(tr(ctx, 'longtail:tools.utilityDashboardNotConfigured')),
                 ],
             });
         }
-        return await runGatedCommand(client, command, ctx, []);
+        return await ctx.sendMessage({
+            embeds: [
+                client
+                    .embed()
+                    .setColor(client.color.main)
+                    .setTitle(tr(ctx, 'longtail:tools.utilityDashboardTitle'))
+                    .setDescription(
+                        [
+                            tr(ctx, 'longtail:tools.utilityOpenDashboard', { url }),
+                            '',
+                            tr(ctx, 'longtail:tools.utilityDashboardSignIn'),
+                        ].join('\n')
+                    ),
+            ],
+        });
     }
 
     /**

@@ -2,6 +2,7 @@ import { ApplicationCommandOptionType, EmbedBuilder } from 'discord.js';
 
 import { BootstrapClient, Command, Context } from '../../core/index.js';
 import { isOwner } from '../../lib/CommandGate.js';
+import { projectCommands } from '../../lib/CommandManager.js';
 import { hasTranslation } from '../../lib/i18n.js';
 import { tr } from '../../lib/i18nContext.js';
 
@@ -43,18 +44,6 @@ export default class Help extends Command {
         });
     }
 
-    /** Command names grouped by category, in first-seen order. */
-    private groups(client: BootstrapClient): Map<string, string[]> {
-        const grouped = new Map<string, string[]>();
-        for (const command of client.commands.values()) {
-            if (!command.category || command.category === 'dev') continue;
-            const names = grouped.get(command.category) ?? [];
-            names.push(`\`${command.name}\``);
-            grouped.set(command.category, names);
-        }
-        return grouped;
-    }
-
     private overview(client: BootstrapClient, ctx: Context, prefix: string): EmbedBuilder {
         const embed = client
             .embed()
@@ -68,8 +57,12 @@ export default class Help extends Command {
             )
             .setFooter({ text: tr(ctx, 'longtail:tools.helpFooter', { prefix }) });
 
-        for (const [category, names] of this.groups(client)) {
-            embed.addFields({ name: category, value: names.join(', '), inline: false });
+        for (const [category, commands] of projectCommands(client.commands.values()).groups) {
+            embed.addFields({
+                name: category,
+                value: commands.map(command => `\`${command.name}\``).join(', '),
+                inline: false,
+            });
         }
         return embed;
     }

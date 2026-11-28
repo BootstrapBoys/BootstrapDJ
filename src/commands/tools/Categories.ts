@@ -1,4 +1,5 @@
 import { BootstrapClient, Command, Context } from '../../core/index.js';
+import { projectCommands } from '../../lib/CommandManager.js';
 import { tr } from '../../lib/i18nContext.js';
 
 export default class Categories extends Command {
@@ -26,12 +27,8 @@ export default class Categories extends Command {
     }
 
     public async run(client: BootstrapClient, ctx: Context): Promise<unknown> {
-        const counts = new Map<string, number>();
-        for (const command of client.commands.values()) {
-            if (!command.category || command.category === 'dev') continue;
-            counts.set(command.category, (counts.get(command.category) ?? 0) + 1);
-        }
-        const lines = [...counts.entries()]
+        const lines = [...projectCommands(client.commands.values()).groups.entries()]
+            .map(([category, commands]) => [category, commands.length] as const)
             .sort(([a], [b]) => a.localeCompare(b))
             .map(([category, count]) =>
                 tr(ctx, `longtail:tools.${count === 1 ? 'categoryLineOne' : 'categoryLineMany'}`, {
