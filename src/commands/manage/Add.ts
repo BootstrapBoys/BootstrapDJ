@@ -1,25 +1,9 @@
 import { ApplicationCommandOptionType } from 'discord.js';
-import { LoadType, Track } from 'shoukaku';
 
 import { BootstrapClient, Command, Context } from '../../core/index.js';
 import { tr } from '../../lib/i18nContext.js';
 import { resolveSearchEngine } from '../../lib/SearchEngine.js';
-
-/** The rows an import may add: whole playlists expand, searches take one hit. */
-function tracksFor(loadType: LoadType, data: unknown): Track[] {
-    switch (loadType) {
-        case LoadType.PLAYLIST:
-            return [...(data as { tracks: Track[] }).tracks];
-        case LoadType.TRACK:
-            return [data as Track];
-        case LoadType.SEARCH: {
-            const hits = data as Track[];
-            return hits.length > 0 ? [hits[0]] : [];
-        }
-        default:
-            return [];
-    }
-}
+import { tracksFromResult } from '../../lib/TrackSearch.js';
 
 export default class Add extends Command {
     public constructor(client: BootstrapClient) {
@@ -84,7 +68,7 @@ export default class Add extends Command {
         if (!playlist) return await this.fail(client, ctx, this.copy(ctx, 'notExist'));
 
         const result = await client.queue.search(query, await resolveSearchEngine(client, ctx));
-        const tracks = result ? tracksFor(result.loadType, result.data) : [];
+        const tracks = result ? tracksFromResult(result, { searchLimit: 1 }) : [];
         if (tracks.length === 0) return await this.fail(client, ctx, this.copy(ctx, 'noSongs'));
 
         let added = 0;

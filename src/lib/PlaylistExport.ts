@@ -1,3 +1,5 @@
+import { parsePlaylistRow } from './PlaylistRows.js';
+
 /** Versioned, portable representation of one saved playlist. */
 export type PlaylistExportDocument = {
     format: 'bootstrapdj-playlist';
@@ -25,16 +27,6 @@ function isTrack(value: unknown): boolean {
     return isRecord(value) && isRecord(value.info) && typeof value.info.title === 'string';
 }
 
-/** A stored row may be one track or a legacy array of tracks. */
-function storedEntries(track: string): unknown[] | null {
-    try {
-        const parsed: unknown = JSON.parse(track);
-        return Array.isArray(parsed) ? parsed : [parsed];
-    } catch {
-        return null;
-    }
-}
-
 /**
  * Serialize playlist rows without touching their track payloads: `encoded`
  * stays intact so a future file import can enqueue the exact saved tracks.
@@ -49,7 +41,7 @@ export function buildPlaylistExport(
     let skipped = 0;
 
     for (const row of rows) {
-        const entries = storedEntries(row.track);
+        const entries = parsePlaylistRow(row.track);
         if (!entries) {
             skipped += 1;
             continue;

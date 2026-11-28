@@ -1,22 +1,10 @@
 import { ApplicationCommandOptionType } from 'discord.js';
-import { Track } from 'shoukaku';
 
 import { BootstrapClient, Command, Context, Song } from '../../core/index.js';
 import { tr } from '../../lib/i18nContext.js';
+import { parsePlaylistRow } from '../../lib/PlaylistRows.js';
 import { getPlayLimits, queueHasRoom } from '../../lib/PlayLimits.js';
 import { rejectBlacklistedRequester } from '../../lib/SongBlacklist.js';
-
-type StoredRow = Awaited<ReturnType<BootstrapClient['db']['getSong']>>[number];
-
-/** Rows written before the per-track fix hold an array in one row. */
-function rowTracks(row: StoredRow): Array<Song | Track> | null {
-    try {
-        const parsed: unknown = JSON.parse(row.track);
-        return (Array.isArray(parsed) ? parsed : [parsed]) as Array<Song | Track>;
-    } catch {
-        return null;
-    }
-}
 
 export default class Load extends Command {
     public constructor(client: BootstrapClient) {
@@ -84,7 +72,7 @@ export default class Load extends Command {
         const queued: Song[] = [];
         let skipped = 0;
         for (const row of rows) {
-            const entries = rowTracks(row);
+            const entries = parsePlaylistRow(row.track);
             if (!entries) {
                 skipped += 1;
                 continue;

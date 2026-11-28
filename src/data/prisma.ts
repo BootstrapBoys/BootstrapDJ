@@ -1,29 +1,8 @@
 import { PrismaBetterSqlite3 } from '@prisma/adapter-better-sqlite3';
 
+import { stableTrackKey } from '../core/player/TrackIdentity.js';
 import { PrismaClient } from '../generated/prisma/client.js';
-
-export function trackKey(track: unknown): string | null {
-    const info = (track as { info?: { uri?: string; identifier?: string; sourceName?: string } })
-        ?.info;
-    if (!info) return null;
-    if (info.uri) return info.uri;
-    if (info.identifier && info.sourceName) return `${info.sourceName}:${info.identifier}`;
-    return null;
-}
-
-/**
- * Key a reader computes for a stored track: the core identity rule
- * (`core/player/TrackIdentity.ts`) falls back to `encoded` when `trackKey`
- * gives up. Storage deliberately keeps `trackKey`'s `null` because `encoded`
- * is not stable across re-searches; matching must still use the key the
- * reader displayed, or a stored row can never be removed.
- */
-export function matchTrackKey(track: unknown): string | null {
-    const stable = trackKey(track);
-    if (stable) return stable;
-    const encoded = (track as { encoded?: unknown } | null | undefined)?.encoded;
-    return typeof encoded === 'string' && encoded.length > 0 ? encoded : null;
-}
+import { parsePlaylistRow } from '../lib/PlaylistRows.js';
 
 export function createPrismaClient(
     url = process.env.DATABASE_URL || 'file:./prisma/bootstrapdj.db'
@@ -46,17 +25,11 @@ async function backfillSongKeys(prisma: PrismaClient): Promise<void> {
     });
     const writes = [];
     for (const row of rows) {
-        try {
-            const parsed: unknown = JSON.parse(row.track);
-            const entries = Array.isArray(parsed) ? parsed : [parsed];
-            const key = entries
-                .map(trackKey)
-                .find((candidate): candidate is string => candidate !== null);
-            if (key)
-                writes.push(prisma.song.update({ where: { id: row.id }, data: { trackKey: key } }));
-        } catch {
-            // Malformed legacy rows are ignored; removal falls back to raw text.
-        }
+        const key = parsePlaylistRow(row.track)
+            ?.map(stableTrackKey)
+            .find((candidate): candidate is string => candidate !== null);
+        if (key)
+            writes.push(prisma.song.update({ where: { id: row.id }, data: { trackKey: key } }));
     }
     for (let index = 0; index < writes.length; index += 100) {
         await prisma.$transaction(writes.slice(index, index + 100));

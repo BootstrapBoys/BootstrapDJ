@@ -1,17 +1,9 @@
 import { ApplicationCommandOptionType } from 'discord.js';
-import { Track } from 'shoukaku';
 
 import { BootstrapClient, Command, Context } from '../../core/index.js';
+import { trackKey } from '../../core/player/TrackIdentity.js';
 import { tr } from '../../lib/i18nContext.js';
 import { resolveSearchEngine } from '../../lib/SearchEngine.js';
-
-function keyOf(track: Track): string {
-    if (track.info.uri) return track.info.uri;
-    if (track.info.identifier && track.info.sourceName) {
-        return `${track.info.sourceName}:${track.info.identifier}`;
-    }
-    return track.encoded;
-}
 
 export default class RemoveSong extends Command {
     public constructor(client: BootstrapClient) {
@@ -95,7 +87,7 @@ export default class RemoveSong extends Command {
         if (!track) return await this.fail(client, ctx, this.copy(ctx, 'noResults', { query }));
 
         const label = `[${track.info.title}](${track.info.uri})`;
-        const removed = await client.db.removeSong(author.id, data.name, keyOf(track));
+        const removed = await client.db.removeSong(author.id, data.name, trackKey(track));
         return await ctx.sendMessage({
             embeds: [
                 client

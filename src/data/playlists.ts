@@ -1,5 +1,6 @@
+import { matchTrackKey, stableTrackKey } from '../core/player/TrackIdentity.js';
 import type { CollectionShare, Playlist, PrismaClient, Song } from '../generated/prisma/client.js';
-import { matchTrackKey, trackKey } from './prisma.js';
+import { parsePlaylistRow } from '../lib/PlaylistRows.js';
 
 /** Playlist, song-row, and collection-share persistence. */
 export class PlaylistStore {
@@ -60,13 +61,8 @@ export class PlaylistStore {
             select: { id: true, track: true },
         });
         return rows.find(row => {
-            try {
-                const parsed: unknown = JSON.parse(row.track);
-                const entries = Array.isArray(parsed) ? parsed : [parsed];
-                return entries.some(entry => matchTrackKey(entry) === key);
-            } catch {
-                return false;
-            }
+            const entries = parsePlaylistRow(row.track);
+            return entries?.some(entry => matchTrackKey(entry) === key) ?? false;
         });
     }
 
@@ -76,7 +72,7 @@ export class PlaylistStore {
             create: { userId, name },
             update: {},
         });
-        const key = trackKey(track);
+        const key = stableTrackKey(track);
         if (key) {
             const existing = await this.prisma.song.findFirst({
                 where: { playlistId: playlist.id, trackKey: key },

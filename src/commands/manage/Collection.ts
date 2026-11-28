@@ -5,14 +5,16 @@ import {
     ColorResolvable,
 } from 'discord.js';
 import { randomBytes } from 'node:crypto';
-import { LoadType, Track } from 'shoukaku';
 
 import { BootstrapClient, Command, Context, Song } from '../../core/index.js';
+import { trackKey } from '../../core/player/TrackIdentity.js';
 import { tr } from '../../lib/i18nContext.js';
+import { parsePlaylistRow } from '../../lib/PlaylistRows.js';
 import { buildPlaylistExport, playlistExportFilename } from '../../lib/PlaylistExport.js';
 import { getPlayLimits, queueHasRoom } from '../../lib/PlayLimits.js';
 import { rejectBlacklistedRequester } from '../../lib/SongBlacklist.js';
 import { resolveSearchEngine } from '../../lib/SearchEngine.js';
+import { tracksFromResult } from '../../lib/TrackSearch.js';
 
 const NAME_LIMIT = 50;
 const LIST_LIMIT = 25;
@@ -20,8 +22,6 @@ const VIEW_LIMIT = 20;
 const IMPORT_LIMIT = 20;
 /** Discord's default upload ceiling is 25 MB; leave headroom for the embed. */
 const EXPORT_LIMIT_BYTES = 24 * 1024 * 1024;
-
-type StoredRow = Awaited<ReturnType<BootstrapClient['db']['getSong']>>[number];
 
 interface Request {
     action: string;
@@ -31,24 +31,6 @@ interface Request {
     index: number;
     code: string;
     authorId: string;
-}
-
-/** A stored row may predate per-track rows: it then holds an array. */
-function storedTracks(row: StoredRow): unknown[] | null {
-    try {
-        const parsed: unknown = JSON.parse(row.track);
-        return Array.isArray(parsed) ? parsed : [parsed];
-    } catch {
-        return null;
-    }
-}
-
-function songKey(track: Track): string {
-    if (track.info.uri) return track.info.uri;
-    if (track.info.identifier && track.info.sourceName) {
-        return `${track.info.sourceName}:${track.info.identifier}`;
-    }
-    return track.encoded;
 }
 
 export default class Collection extends Command {
@@ -223,7 +205,7 @@ export default class Collection extends Command {
         const rows = await client.db.getSong(authorId, source);
         let copied = 0;
         for (const row of rows) {
-            const entries = storedTracks(row);
+            const entries = parsePlaylistRow(row.track);
             if (!entries) continue;
             for (const entry of entries) {
                 if (await client.db.addSong(authorId, destination, entry)) copied += 1;
@@ -396,19 +378,16 @@ export default class Collection extends Command {
                 client.color.main
             );
         }
-        const lines = rows.slice(0, VIEW_LIMIT).map((row, position) => {
-            try {
-                const parsed = JSON.parse(row.track) as {
-                    info?: { title?: string; author?: string };
-                };
-                return `**${position + 1}.** ${parsed.info?.title ?? this.copy(ctx, 'unknownTrack')} — ${parsed.info?.author ?? ''}`;
-            } catch {
-                return `**${position + 1}.** ${this.copy(ctx, 'unknownTrack')}`;
-            }
+        const entries: Array<{ info?: { title?: string; author?: string } } | null> = [];
+        for (const row of rows) entries.push(...(parsePlaylistRow(row.track) ?? [null]));
+        const lines = entries.slice(0, VIEW_LIMIT).map((entry, position) => {
+            if (!entry) return `**${position + 1}.** ${this.copy(ctx, 'unknownTrack')}`;
+            const info = entry.info;
+            return `**${position + 1}.** ${info?.title ?? this.copy(ctx, 'unknownTrack')} — ${info?.author ?? ''}`;
         });
         const suffix =
-            rows.length > VIEW_LIMIT
-                ? `\n${this.copy(ctx, 'more', { count: rows.length - VIEW_LIMIT })}`
+            entries.length > VIEW_LIMIT
+                ? `\n${this.copy(ctx, 'more', { count: entries.length - VIEW_LIMIT })}`
                 : '';
         return await ctx.sendMessage({
             embeds: [
@@ -483,7 +462,7 @@ export default class Collection extends Command {
                 this.copy(ctx, 'noResults', { query: request.query })
             );
 
-        const removed = await client.db.removeSong(request.authorId, request.name, songKey(track));
+        const removed = await client.db.removeSong(request.authorId, request.name, trackKey(track));
         const label = `[${track.info.title}](${track.info.uri})`;
         return await this.note(
             client,
@@ -522,10 +501,7 @@ export default class Collection extends Command {
         );
         if (!result) return await this.fail(client, ctx, this.copy(ctx, 'noResultsPlain'));
 
-        let tracks: Track[] = [];
-        if (result.loadType === LoadType.PLAYLIST) tracks = result.data.tracks;
-        else if (result.loadType === LoadType.TRACK) tracks = [result.data];
-        else if (result.loadType === LoadType.SEARCH) tracks = result.data.slice(0, IMPORT_LIMIT);
+        const tracks = tracksFromResult(result, { searchLimit: IMPORT_LIMIT });
 
         let added = 0;
         for (const track of tracks) {
@@ -625,7 +601,7 @@ export default class Collection extends Command {
         const queued: Song[] = [];
         let skipped = 0;
         for (const row of rows) {
-            const entries = storedTracks(row);
+            const entries = parsePlaylistRow(row.track);
             if (!entries) {
                 skipped += 1;
                 continue;
@@ -635,7 +611,7 @@ export default class Collection extends Command {
                     skipped += 1;
                     continue;
                 }
-                const song = player.buildTrack(entry as Song, author);
+                const song = player.buildTrack(entry, author);
                 player.enqueue(song, false, false);
                 queued.push(song);
             }
