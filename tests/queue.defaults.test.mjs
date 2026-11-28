@@ -98,6 +98,36 @@ test('an invalid default volume is ignored', async () => {
     dispatcher.timers.clearAll();
 });
 
+test('a player is not registered until its defaults are applied', async () => {
+    const harness = makeQueueClient({ defaultvolume: '25', defaultshuffle: 'true' });
+    let releaseSettings;
+    const settingsGate = new Promise(resolve => {
+        releaseSettings = resolve;
+    });
+    harness.client.db.getGuildSettings = async () => {
+        await settingsGate;
+        return { defaultvolume: '25', defaultshuffle: 'true' };
+    };
+
+    const pending = harness.queue.create(harness.guild, harness.voice, harness.text);
+    await new Promise(resolve => setImmediate(resolve));
+
+    assert.equal(
+        harness.queue.get('guild-1'),
+        undefined,
+        'queue.get() must not expose a player whose defaults are still loading'
+    );
+
+    releaseSettings();
+    const dispatcher = await pending;
+
+    assert.equal(harness.queue.get('guild-1'), dispatcher);
+    assert.equal(dispatcher.pendingDefaultShuffle, true);
+    assert.deepEqual(harness.calls.volumes, [25]);
+
+    dispatcher.timers.clearAll();
+});
+
 test('defaultshuffle waits for the first populated queue instead of shuffling nothing', async () => {
     const harness = makeQueueClient({ defaultshuffle: 'true' });
 

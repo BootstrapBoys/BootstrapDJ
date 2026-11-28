@@ -29,7 +29,8 @@ export class Queue extends Map<string, Dispatcher> {
         this.client = client;
         this.migrator = new NodeMigrator(
             client,
-            (guild, voice, channel, node) => this.spawn(guild, voice, channel, node),
+            async (guild, voice, channel, node) =>
+                this.register(await this.spawn(guild, voice, channel, node)),
             client.logger
         );
     }
@@ -43,6 +44,11 @@ export class Queue extends Map<string, Dispatcher> {
         return this.node !== undefined;
     }
 
+    /**
+     * Join voice and build the dispatcher without registering it. A first-time
+     * create must finish `applyDefaults()` before `queue.get()` can hand the
+     * player to a concurrent command; registration is `register()`'s job.
+     */
     private async spawn(
         guild: Guild,
         voice: Channel,
@@ -55,7 +61,7 @@ export class Queue extends Map<string, Dispatcher> {
             shardId: guild.shard.id,
             deaf: true,
         });
-        const dispatcher = new Dispatcher({
+        return new Dispatcher({
             client: this.client,
             guildId: guild.id,
             channelId: channel.id,
@@ -63,8 +69,12 @@ export class Queue extends Map<string, Dispatcher> {
             player,
             node,
         });
-        this.set(guild.id, dispatcher);
-        void this.claimLease(guild.id).catch(() => {});
+    }
+
+    /** Advertise a player to callers and claim this bot's session lease. */
+    private register(dispatcher: Dispatcher): Dispatcher {
+        this.set(dispatcher.guildId, dispatcher);
+        void this.claimLease(dispatcher.guildId).catch(() => {});
         return dispatcher;
     }
 
@@ -144,7 +154,11 @@ export class Queue extends Map<string, Dispatcher> {
     ): Promise<Dispatcher> {
         if (!node) throw new Error('No Lavalink node is available right now');
         const dispatcher = await this.spawn(guild, voice, channel, node);
+        // Defaults must land before the player is visible through `queue.get()`,
+        // or a concurrent command can start the first track with the wrong
+        // volume and without `pendingDefaultShuffle` armed.
         await this.applyDefaults(dispatcher);
+        this.register(dispatcher);
         this.client.shoukaku.emitPlayerEvent('playerCreate', dispatcher.player);
         return dispatcher;
     }
