@@ -588,7 +588,7 @@
             "description": "BootstrapDJ プロフィールを表示またはカスタマイズします",
             "options": {
                 "action": "プロフィール項目の表示・設定・クリア",
-                "key": "変更する項目: color、bio、privacy、visible",
+                "key": "項目: color、bio、privacy、visible、background、avatarshape、avatarborder、servervisible",
                 "value": "新しい値",
                 "user": "表示するプロフィール"
             }

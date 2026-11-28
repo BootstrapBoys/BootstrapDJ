@@ -585,7 +585,7 @@
             "description": "Bir BootstrapDJ profilini görüntüler veya özelleştirir",
             "options": {
                 "action": "Profil alanlarını görüntüle, ayarla veya temizle",
-                "key": "Değiştirilecek alan: color, bio, privacy, visible",
+                "key": "Alan: color, bio, privacy, visible, background, avatarshape, avatarborder, servervisible",
                 "value": "Yeni değer",
                 "user": "Görüntülenecek profil"
             }

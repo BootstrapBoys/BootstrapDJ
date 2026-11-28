@@ -585,7 +585,7 @@
             "description": "檢視或自訂 BootstrapDJ 個人檔案",
             "options": {
                 "action": "檢視、設定或清除個人檔案欄位",
-                "key": "要變更的欄位：color、bio、privacy、visible",
+                "key": "欄位：color、bio、privacy、visible、background、avatarshape、avatarborder、servervisible",
                 "value": "新數值",
                 "user": "要檢視的個人檔案"
             }

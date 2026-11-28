@@ -585,7 +585,7 @@
             "description": "Lihat atau sesuaikan profil BootstrapDJ",
             "options": {
                 "action": "Lihat, atur, atau hapus bidang profil",
-                "key": "Bidang yang diubah: color, bio, privacy, visible",
+                "key": "Bidang: color, bio, privacy, visible, background, avatarshape, avatarborder, servervisible",
                 "value": "Nilai baru",
                 "user": "Profil yang ingin dilihat"
             }

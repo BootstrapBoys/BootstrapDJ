@@ -585,7 +585,7 @@
             "description": "Wyświetla lub dostosowuje profil BootstrapDJ",
             "options": {
                 "action": "Wyświetl, ustaw lub wyczyść pola profilu",
-                "key": "Pole do zmiany: color, bio, privacy, visible",
+                "key": "Pole: color, bio, privacy, visible, background, avatarshape, avatarborder, servervisible",
                 "value": "Nowa wartość",
                 "user": "Profil do wyświetlenia"
             }

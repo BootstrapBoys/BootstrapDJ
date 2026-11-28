@@ -585,7 +585,7 @@
             "description": "BootstrapDJ 프로필을 확인하거나 꾸밉니다",
             "options": {
                 "action": "프로필 필드 확인, 설정 또는 초기화",
-                "key": "변경할 필드: color, bio, privacy, visible",
+                "key": "필드: color, bio, privacy, visible, background, avatarshape, avatarborder, servervisible",
                 "value": "새 값",
                 "user": "확인할 프로필"
             }

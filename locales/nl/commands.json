@@ -585,7 +585,7 @@
             "description": "Bekijk of pas een BootstrapDJ-profiel aan",
             "options": {
                 "action": "Profielvelden bekijken, instellen of wissen",
-                "key": "Veld om te wijzigen: color, bio, privacy, visible",
+                "key": "Veld: color, bio, privacy, visible, background, avatarshape, avatarborder, servervisible",
                 "value": "Nieuwe waarde",
                 "user": "Profiel om te bekijken"
             }

@@ -588,7 +588,7 @@
             "description": "查看或自定义 BootstrapDJ 个人资料",
             "options": {
                 "action": "查看、设置或清除资料字段",
-                "key": "要更改的字段：color、bio、privacy、visible",
+                "key": "字段：color、bio、privacy、visible、background、avatarshape、avatarborder、servervisible",
                 "value": "新值",
                 "user": "要查看的资料"
             }

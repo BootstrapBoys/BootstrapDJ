@@ -585,7 +585,7 @@
             "description": "Zeigt oder ändert ein BootstrapDJ-Profil",
             "options": {
                 "action": "Profilfelder anzeigen, setzen oder löschen",
-                "key": "Zu änderndes Feld: color, bio, privacy, visible",
+                "key": "Feld: color, bio, privacy, visible, background, avatarshape, avatarborder, servervisible",
                 "value": "Neuer Wert",
                 "user": "Anzuzeigendes Profil"
             }

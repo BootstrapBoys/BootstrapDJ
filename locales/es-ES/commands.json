@@ -585,7 +585,7 @@
             "description": "Ver o personalizar un perfil de BootstrapDJ",
             "options": {
                 "action": "Ver, establecer o borrar campos del perfil",
-                "key": "Campo que cambiar: color, bio, privacy o visible",
+                "key": "Campo: color, bio, privacy, visible, background, avatarshape, avatarborder, servervisible",
                 "value": "Valor nuevo",
                 "user": "Perfil que quieres ver"
             }

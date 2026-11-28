@@ -585,7 +585,7 @@
             "description": "Просмотр и настройка профиля BootstrapDJ",
             "options": {
                 "action": "Показать, задать или очистить поля профиля",
-                "key": "Поле: color, bio, privacy или visible",
+                "key": "Поле: color, bio, privacy, visible, background, avatarshape, avatarborder, servervisible",
                 "value": "Новое значение",
                 "user": "Чей профиль показать"
             }

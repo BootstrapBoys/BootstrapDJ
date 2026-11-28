@@ -39,7 +39,8 @@ export default class Profile extends Command {
                 },
                 {
                     name: 'key',
-                    description: 'Field to change: color, bio, privacy, visible',
+                    description:
+                        'Field: color, bio, privacy, visible, background, avatarshape, avatarborder, servervisible',
                     type: ApplicationCommandOptionType.String,
                     required: false,
                     choices: [

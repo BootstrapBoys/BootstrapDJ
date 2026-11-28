@@ -585,7 +585,7 @@
             "description": "Afficher ou personnaliser un profil BootstrapDJ",
             "options": {
                 "action": "Afficher, définir ou effacer des champs de profil",
-                "key": "Champ à modifier : color, bio, privacy, visible",
+                "key": "Champ : color, bio, privacy, visible, background, avatarshape, avatarborder, servervisible",
                 "value": "Nouvelle valeur",
                 "user": "Profil à afficher"
             }
