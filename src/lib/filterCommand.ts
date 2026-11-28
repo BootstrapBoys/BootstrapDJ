@@ -4,7 +4,11 @@ import type { ApplicationCommandOption, PermissionsString } from 'discord.js';
 import { BootstrapClient, Command, Context, Dispatcher } from '../core/index.js';
 import { clearFilterSiblings, effectFilter, valueFilter } from './filterSpecs.js';
 import { tr } from './i18nContext.js';
-import { resolvePlayer } from './PlayerResolver.js';
+import {
+    defineSurfaceCommand,
+    type SurfaceCommandDefinition,
+    surfaceCommandOptions,
+} from './musicCommand.js';
 import { replyFail, replyOk } from './reply.js';
 
 /** User-facing copy resolved in the guild's language when the reply is sent. */
@@ -32,58 +36,53 @@ export interface FilterDefinition {
     run: (input: FilterRunContext) => Promise<unknown>;
 }
 
-const CLIENT_PERMISSIONS: PermissionsString[] = ['SendMessages', 'ViewChannel', 'EmbedLinks'];
+/**
+ * The filter surface exposes fewer knobs than the music one: no per-filter
+ * cooldown, defer, ephemeral, slash, voice or client-permission overrides.
+ * Projecting the descriptor keeps the runtime and the declared type in step —
+ * a key `FilterDefinition` does not declare cannot take effect.
+ */
+function filterSurface(definition: FilterDefinition): SurfaceCommandDefinition {
+    return {
+        name: definition.name,
+        description: definition.description,
+        aliases: definition.aliases,
+        active: definition.active,
+        args: definition.args,
+        user: definition.user,
+        options: definition.options,
+    };
+}
 
 /**
  * Build a filter command from a small behavior descriptor.
  *
- * All filter commands share the same guild guard, player lookup, permission
- * shape, and reply lifecycle. Keeping that scaffolding here means individual
- * filters only describe their DSP transition and user-facing copy.
+ * The class scaffold is shared with `defineMusicCommand` through
+ * `defineSurfaceCommand`; a filter only supplies its own reply for a missing
+ * guild or player, and its DSP transition with the user-facing copy.
  */
 export function defineFilterCommand(definition: FilterDefinition): typeof Command {
-    return class extends Command {
-        public constructor(client: BootstrapClient) {
-            super(client, {
-                name: definition.name,
-                description: definition.description,
-                category: 'filters',
-                aliases: definition.aliases ?? [],
-                cooldown: 3,
-                args: definition.args ?? false,
-                player: { voice: true, dj: true, active: definition.active ?? true, djPerm: null },
-                permissions: {
-                    dev: false,
-                    client: CLIENT_PERMISSIONS,
-                    user: definition.user ?? ['ManageGuild'],
-                },
-                slashCommand: false,
-                options: definition.options ?? [],
-            });
-        }
-
-        public async run(client: BootstrapClient, ctx: Context, args: string[]): Promise<unknown> {
-            if (!ctx.guild) {
-                return await ctx.sendMessage({ content: tr(ctx, 'longtail:filters.guildOnly') });
-            }
-            const player = await resolvePlayer(
-                client,
-                ctx.guild.id,
-                ctx.voiceChannel,
-                ctx.guild.channels?.cache?.get(ctx.channelId) ?? null
-            );
-            if (!player || (definition.requireCurrent && !player.current)) {
-                if (definition.missingPlayer === null) return;
+    return defineSurfaceCommand<{ player: Dispatcher }>({
+        options: surfaceCommandOptions(filterSurface(definition), {
+            user: ['ManageGuild'],
+            slashCommand: false,
+        }),
+        usesPlayer: true,
+        noGuild: async (client, ctx) =>
+            await ctx.sendMessage({ content: tr(ctx, 'longtail:filters.guildOnly') }),
+        admit: async (client, ctx, player, current) => {
+            if (!player || (definition.requireCurrent && !current)) {
+                if (definition.missingPlayer === null) return { reply: undefined };
                 const missing = definition.missingPlayer
                     ? definition.missingPlayer(ctx)
                     : tr(ctx, 'longtail:filters.noMusic');
-                return await ctx.sendMessage({
-                    embeds: [client.embed().setColor(client.color.red).setDescription(missing)],
-                });
+                return { reply: await replyFail(client, ctx, missing) };
             }
-            return await definition.run({ client, ctx, player, args });
-        }
-    };
+            return { input: { player } };
+        },
+        run: async (client, ctx, _guild, args, { player }) =>
+            await definition.run({ client, ctx, player, args }),
+    });
 }
 
 export type FilterEffect = (player: Dispatcher) => void | Promise<unknown>;
