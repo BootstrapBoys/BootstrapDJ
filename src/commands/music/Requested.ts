@@ -70,7 +70,9 @@ export default class Requested extends Command {
         }
         const lines = tracks
             .slice(0, 15)
-            .map((track, index) => `**${index + 1}.** [${track.info.title}](${track.info.uri})`);
+            .map(
+                (track, index) => `**${index + 1}.** [${track.info.title}](${track.info.uri ?? ''})`
+            );
         const suffix =
             tracks.length > 15
                 ? `\n${tr(ctx, 'longtail:music.requested.more', { count: tracks.length - 15 })}`

@@ -50,7 +50,7 @@ export default class SessionStats extends Command {
                         {
                             name: tr(ctx, 'longtail:music.sessionStatsCurrent'),
                             value: player.current
-                                ? `[${player.current.info.title}](${player.current.info.uri})`
+                                ? `[${player.current.info.title}](${player.current.info.uri ?? ''})`
                                 : tr(ctx, 'longtail:music.sessionStatsNothing'),
                             inline: false,
                         },
