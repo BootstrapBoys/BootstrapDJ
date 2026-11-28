@@ -455,7 +455,10 @@ export async function route(
 
     if (method === 'GET' && path === '/api/state') {
         const guildId = url.searchParams.get('guildId') ?? '';
-        const access = await resolveAccess(host, req, guildId);
+        // The client paints its controls from these rights, so a cached answer
+        // would keep refused controls on screen after a role change; resolve
+        // them per request (discord.js serves the member from its cache).
+        const access = await resolveAccess(host, req, guildId, true);
         if (!access.member) {
             guildDenied(res);
             return;

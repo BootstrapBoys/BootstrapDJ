@@ -70,7 +70,14 @@ export const BROWSER_SCRIPT = String.raw`
                 return request(path, options);
             }
         }
-        if (!response.ok) throw new Error((await response.text()) || response.statusText);
+        if (!response.ok) {
+            const message = (await response.text()) || response.statusText;
+            // A refused request means this session's rights changed after the
+            // page was painted. /api/state answers with the current rights, so
+            // re-read them instead of leaving controls the server now refuses.
+            if (response.status === 403 && path.indexOf('/api/state') !== 0) void loadState();
+            throw new Error(message);
+        }
         return response.json();
     }
 
@@ -800,14 +807,22 @@ export const BROWSER_SCRIPT = String.raw`
 
     // ---- state loading ---------------------------------------------------
 
-    function applyAccess() {
+    function applyAccess(permissions) {
         const guild = state.guilds.find(entry => entry.id === state.guildId);
+        // /api/state carries the viewer's rights as the server sees them now;
+        // the /api/guilds snapshot is only the fallback for the first paint,
+        // before that response arrives.
+        const source = permissions || guild || {};
+        const controls = Boolean(source.controls);
+        // Queue rows only carry jump affordances while the viewer has controls;
+        // re-render them when that right flips.
+        if (state.access.controls !== controls) state.queueSignature = null;
         state.access = {
-            member: Boolean(guild && guild.member),
-            owner: Boolean(guild && guild.owner),
-            admin: Boolean(guild && guild.admin),
-            controls: Boolean(guild && guild.controls),
-            settings: Boolean(guild && guild.settings),
+            member: Boolean(source.member),
+            owner: Boolean(source.owner),
+            admin: Boolean(source.admin),
+            controls,
+            settings: Boolean(source.settings),
         };
         find('#settings-btn').style.display = state.access.settings ? '' : 'none';
         find('#player-controls').style.display = state.access.controls ? '' : 'none';
@@ -820,6 +835,7 @@ export const BROWSER_SCRIPT = String.raw`
     async function loadState() {
         try {
             state.data = await request('/api/state?guildId=' + encodeURIComponent(state.guildId));
+            applyAccess(state.data.permissions);
             render();
             find('#status').textContent = state.access.controls
                 ? copy('status.connected', 'Connected')

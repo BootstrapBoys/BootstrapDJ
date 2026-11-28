@@ -31,6 +31,15 @@ test('playlist detail exposes a shuffle-and-load control', () => {
     assert.match(html, /shuffle,/);
 });
 
+test('dashboard repaints its rights from the state response, not the boot snapshot', () => {
+    assert.match(html, /applyAccess\(state\.data\.permissions\)/);
+    assert.match(html, /const source = permissions \|\| guild \|\| \{\}/);
+    assert.match(
+        html,
+        /response\.status === 403 && path\.indexOf\('\/api\/state'\) !== 0\) void loadState\(\)/
+    );
+});
+
 test('dashboard embeds copy for all supported locales', () => {
     assert.match(html, /window\.__DASHBOARD_COPY__/);
     assert.match(html, /"player\.title"/);

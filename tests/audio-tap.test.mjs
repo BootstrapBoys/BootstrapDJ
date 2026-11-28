@@ -314,6 +314,23 @@ test('state advertises audio and permission for a configured node', async () => 
     assert.equal(payload.audio.canListen, true);
 });
 
+test('state re-resolves the viewer rights instead of reusing a cached snapshot', async () => {
+    const client = makeDashboardClient();
+    let controls = true;
+    client.dashboardLocalAccess = async () => ({
+        found: true,
+        access: { ...FULL_ACCESS, controls },
+    });
+    const first = await callRoute(`/api/state?guildId=${GUILD}`, client);
+    assert.equal(first.status, 200);
+    assert.equal(JSON.parse(first.body).permissions.controls, true);
+
+    controls = false;
+    const second = await callRoute(`/api/state?guildId=${GUILD}`, client);
+    assert.equal(second.status, 200);
+    assert.equal(JSON.parse(second.body).permissions.controls, false);
+});
+
 test('state disables audio when the active node is not configured', async () => {
     const state = await callRoute(
         `/api/state?guildId=${GUILD}`,
