@@ -20,6 +20,7 @@ import {
 } from '../dashboard/shardApi.js';
 import ServerData from '../data/server.js';
 import { loadBots } from '../lib/BotsFile.js';
+import { isControlButtonId } from '../lib/Buttons.js';
 import { attachSlashPublisher, installCommands } from '../lib/CommandManager.js';
 import { installEvents } from '../lib/EventManager.js';
 import { findBestPublicNode, toNodeOption } from '../lib/PublicNodes.js';
@@ -29,19 +30,6 @@ import { Command, Queue, ShoukakuClient } from './index.js';
 import Logger from './Logger.js';
 import { ListenerStatsBatcher } from './player/ListenerStatsBatcher.js';
 import { PlaybackScheduler } from './player/PlaybackScheduler.js';
-
-const CONTROL_BUTTON_IDS = new Set([
-    'LOW_VOL_BUT',
-    'HIGH_VOL_BUT',
-    'PAUSE_BUT',
-    'PREV_BUT',
-    'SKIP_BUT',
-    'STOP_BUT',
-    'LOOP_BUT',
-    'SHUFFLE_BUT',
-    'REWIND_BUT',
-    'FORWARD_BUT',
-]);
 
 export default class BootstrapClient extends Client {
     public commands: Collection<string, Command> = new Collection();
@@ -163,7 +151,7 @@ export default class BootstrapClient extends Client {
         this.on(Events.InteractionCreate, async (interaction: Interaction): Promise<void> => {
             if (!interaction.isButton() || !interaction.guildId) return;
             if (interaction.message?.author?.id !== this.user?.id) return;
-            if (CONTROL_BUTTON_IDS.has(interaction.customId)) {
+            if (isControlButtonId(interaction.customId)) {
                 this.emit('setupButtons', interaction);
             }
         });

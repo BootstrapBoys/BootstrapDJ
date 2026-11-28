@@ -1,6 +1,7 @@
 import { ButtonInteraction, EmbedBuilder, StringSelectMenuInteraction } from 'discord.js';
 
 import { BootstrapClient, Dispatcher, Event } from '../../core/index.js';
+import type { ControlButtonId } from '../../lib/Buttons.js';
 import { translate } from '../../lib/i18n.js';
 import { buttonReply } from '../../lib/SetupSystem.js';
 import { checkDj } from '../player/TrackStart.js';
@@ -23,7 +24,9 @@ const LOOP_MODES: readonly Dispatcher['loop'][] = ['off', 'queue', 'repeat'];
  * Every click passes the same guards. The persisted setup message may be
  * re-rendered with the mock layout; a track-scoped reply must never be, or its
  * compact layout is lost. Skip/previous also let TrackStart own the next
- * render, so this handler only acknowledges them.
+ * render, so this handler only acknowledges them. `actions` is typed against
+ * the pad's customIds, so a control rendered without a handler fails to
+ * compile instead of arriving as a dead click.
  */
 export default class SetupButtons extends Event {
     private readonly actions: Readonly<Record<string, ControlAction>>;
@@ -47,7 +50,7 @@ export default class SetupButtons extends Event {
                 this.seekBy(interaction, player, messageId, -SEEK_STEP_MS),
             FORWARD_BUT: (interaction, player, messageId) =>
                 this.seekBy(interaction, player, messageId, SEEK_STEP_MS),
-        };
+        } satisfies Record<ControlButtonId, ControlAction>;
     }
 
     private async deny(interaction: SetupInteraction, text: string): Promise<void> {
