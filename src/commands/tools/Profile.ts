@@ -5,6 +5,103 @@ import { tr } from '../../lib/i18nContext.js';
 
 const HEX = /^#?[0-9a-f]{6}$/i;
 
+/** The partial profile write a field performs for an accepted value. */
+type ProfileUpdate = Parameters<BootstrapClient['db']['setProfile']>[1];
+
+/** Rejection copy plus the guard that produces it. */
+interface FieldCheck {
+    /** Catalog key for the reply when the value is rejected. */
+    error: string;
+    /** `true` when the raw value is acceptable. */
+    valid: (value: string) => boolean;
+}
+
+interface ProfileField {
+    /** Accepted key: the slash choice, the description entry and the reply's `{{key}}`. */
+    key: string;
+    /** Guard and its copy; a field without one accepts any value. */
+    check?: FieldCheck;
+    /** The write for an accepted value. */
+    write: (value: string) => ProfileUpdate;
+    /** The value `clear` restores. */
+    reset: () => ProfileUpdate;
+}
+
+const TRUE_VALUES = ['true', 'yes', 'on', '1'];
+
+const atMost = (length: number, error: string): FieldCheck => ({
+    error,
+    valid: value => value.length <= length,
+});
+
+const oneOf = (values: readonly string[], error: string, ignoreCase = false): FieldCheck => ({
+    error,
+    valid: value => values.includes(ignoreCase ? value.toLowerCase() : value),
+});
+
+/**
+ * The one field list: it builds the `key` choices and description, the `set`
+ * dispatch with its validation copy, and the `clear` defaults, so a new field
+ * is one row. Order is the choice order the slash command presents.
+ */
+const PROFILE_FIELDS: readonly ProfileField[] = [
+    {
+        key: 'color',
+        check: { error: 'commands:profile.hex', valid: value => HEX.test(value) },
+        write: value => ({ color: value.startsWith('#') ? value : `#${value}` }),
+        reset: () => ({ color: null }),
+    },
+    {
+        key: 'bio',
+        check: atMost(200, 'commands:profile.bioLimit'),
+        write: value => ({ bio: value || null }),
+        reset: () => ({ bio: null }),
+    },
+    {
+        key: 'privacy',
+        check: oneOf(['public', 'private'], 'commands:profile.privacyValue'),
+        write: value => ({ privacy: value }),
+        reset: () => ({ privacy: 'public' }),
+    },
+    {
+        key: 'visible',
+        write: value => ({ visible: TRUE_VALUES.includes(value.toLowerCase()) }),
+        reset: () => ({ visible: true }),
+    },
+    {
+        key: 'background',
+        check: atMost(200, 'commands:profile.backgroundLimit'),
+        write: value => ({ background: value || null }),
+        reset: () => ({ background: null }),
+    },
+    {
+        key: 'avatarshape',
+        check: oneOf(['circle', 'square', 'rounded'], 'commands:profile.avatarShapeValue', true),
+        write: value => ({ avatarShape: value.toLowerCase() }),
+        reset: () => ({ avatarShape: null }),
+    },
+    {
+        key: 'avatarborder',
+        check: atMost(50, 'commands:profile.borderLimit'),
+        write: value => ({ avatarBorder: value || null }),
+        reset: () => ({ avatarBorder: null }),
+    },
+    {
+        key: 'servervisible',
+        write: value => ({ serverVisible: TRUE_VALUES.includes(value.toLowerCase()) }),
+        reset: () => ({ serverVisible: true }),
+    },
+];
+
+const PROFILE_RESET = PROFILE_FIELDS.reduce<ProfileUpdate>(
+    (reset, field) => Object.assign(reset, field.reset()),
+    {}
+);
+
+const PROFILE_CHOICES = PROFILE_FIELDS.map(({ key }) => ({ name: key, value: key }));
+
+const PROFILE_FIELD_HELP = `Field: ${PROFILE_FIELDS.map(({ key }) => key).join(', ')}`;
+
 export default class Profile extends Command {
     constructor(client: BootstrapClient) {
         super(client, {
@@ -39,20 +136,10 @@ export default class Profile extends Command {
                 },
                 {
                     name: 'key',
-                    description:
-                        'Field: color, bio, privacy, visible, background, avatarshape, avatarborder, servervisible',
+                    description: PROFILE_FIELD_HELP,
                     type: ApplicationCommandOptionType.String,
                     required: false,
-                    choices: [
-                        { name: 'color', value: 'color' },
-                        { name: 'bio', value: 'bio' },
-                        { name: 'privacy', value: 'privacy' },
-                        { name: 'visible', value: 'visible' },
-                        { name: 'background', value: 'background' },
-                        { name: 'avatarshape', value: 'avatarshape' },
-                        { name: 'avatarborder', value: 'avatarborder' },
-                        { name: 'servervisible', value: 'servervisible' },
-                    ],
+                    choices: PROFILE_CHOICES,
                 },
                 {
                     name: 'value',
@@ -149,16 +236,7 @@ export default class Profile extends Command {
         }
 
         if (action === 'clear') {
-            await client.db.setProfile(author.id, {
-                color: null,
-                bio: null,
-                background: null,
-                avatarShape: null,
-                avatarBorder: null,
-                privacy: 'public',
-                visible: true,
-                serverVisible: true,
-            });
+            await client.db.setProfile(author.id, PROFILE_RESET);
             return await ctx.sendMessage({
                 embeds: [
                     client
@@ -179,87 +257,8 @@ export default class Profile extends Command {
                 ],
             });
         }
-        if (key === 'color') {
-            if (!HEX.test(value)) {
-                return await ctx.sendMessage({
-                    embeds: [
-                        client
-                            .embed()
-                            .setColor(client.color.red)
-                            .setDescription(tr(ctx, 'commands:profile.hex')),
-                    ],
-                });
-            }
-            await client.db.setProfile(author.id, {
-                color: value.startsWith('#') ? value : `#${value}`,
-            });
-        } else if (key === 'bio') {
-            if (value.length > 200) {
-                return await ctx.sendMessage({
-                    embeds: [
-                        client
-                            .embed()
-                            .setColor(client.color.red)
-                            .setDescription(tr(ctx, 'commands:profile.bioLimit')),
-                    ],
-                });
-            }
-            await client.db.setProfile(author.id, { bio: value || null });
-        } else if (key === 'privacy') {
-            if (!['public', 'private'].includes(value)) {
-                return await ctx.sendMessage({
-                    embeds: [
-                        client
-                            .embed()
-                            .setColor(client.color.red)
-                            .setDescription(tr(ctx, 'commands:profile.privacyValue')),
-                    ],
-                });
-            }
-            await client.db.setProfile(author.id, { privacy: value });
-        } else if (key === 'visible') {
-            const visible = ['true', 'yes', 'on', '1'].includes(value.toLowerCase());
-            await client.db.setProfile(author.id, { visible });
-        } else if (key === 'servervisible') {
-            const serverVisible = ['true', 'yes', 'on', '1'].includes(value.toLowerCase());
-            await client.db.setProfile(author.id, { serverVisible });
-        } else if (key === 'background') {
-            if (value.length > 200) {
-                return await ctx.sendMessage({
-                    embeds: [
-                        client
-                            .embed()
-                            .setColor(client.color.red)
-                            .setDescription(tr(ctx, 'commands:profile.backgroundLimit')),
-                    ],
-                });
-            }
-            await client.db.setProfile(author.id, { background: value || null });
-        } else if (key === 'avatarshape') {
-            if (!['circle', 'square', 'rounded'].includes(value.toLowerCase())) {
-                return await ctx.sendMessage({
-                    embeds: [
-                        client
-                            .embed()
-                            .setColor(client.color.red)
-                            .setDescription(tr(ctx, 'commands:profile.avatarShapeValue')),
-                    ],
-                });
-            }
-            await client.db.setProfile(author.id, { avatarShape: value.toLowerCase() });
-        } else if (key === 'avatarborder') {
-            if (value.length > 50) {
-                return await ctx.sendMessage({
-                    embeds: [
-                        client
-                            .embed()
-                            .setColor(client.color.red)
-                            .setDescription(tr(ctx, 'commands:profile.borderLimit')),
-                    ],
-                });
-            }
-            await client.db.setProfile(author.id, { avatarBorder: value || null });
-        } else {
+        const field = PROFILE_FIELDS.find(entry => entry.key === key);
+        if (!field) {
             return await ctx.sendMessage({
                 embeds: [
                     client
@@ -269,6 +268,17 @@ export default class Profile extends Command {
                 ],
             });
         }
+        if (field.check && !field.check.valid(value)) {
+            return await ctx.sendMessage({
+                embeds: [
+                    client
+                        .embed()
+                        .setColor(client.color.red)
+                        .setDescription(tr(ctx, field.check.error)),
+                ],
+            });
+        }
+        await client.db.setProfile(author.id, field.write(value));
         return await ctx.sendMessage({
             embeds: [
                 client
