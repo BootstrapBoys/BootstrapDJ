@@ -233,13 +233,6 @@ export class StatsStore {
         await this.prisma.$transaction(writes);
     }
 
-    public async recordListenerStatsBulk(
-        guildId: string,
-        rows: Array<{ userId: string; seconds: number; deafSeconds: number }>
-    ): Promise<void> {
-        await this.recordListenerStatsBatch(rows.map(row => ({ guildId, ...row })));
-    }
-
     /** One transaction for every guild's sampled listeners. */
     public async recordListenerStatsBatch(
         rows: Array<{ guildId: string; userId: string; seconds: number; deafSeconds: number }>
