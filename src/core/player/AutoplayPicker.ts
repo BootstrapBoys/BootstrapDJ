@@ -2,7 +2,7 @@ import type { Track } from 'shoukaku';
 import type { User } from 'discord.js';
 
 import type { Song } from '../Dispatcher.js';
-import { normalizeAuthor, trackKey, trackSignature } from './TrackIdentity.js';
+import { normalizeAuthor, trackKey, trackSignature } from '../../data/TrackIdentity.js';
 
 /** Draw from the relevance-ordered head of a mix; its tail is loosely related. */
 const AUTOPLAY_HEAD = 12;

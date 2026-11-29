@@ -1,7 +1,7 @@
 import { ApplicationCommandOptionType } from 'discord.js';
 
 import { BootstrapClient, Command, Context } from '../../core/index.js';
-import { trackKey } from '../../core/player/TrackIdentity.js';
+import { trackKey } from '../../data/TrackIdentity.js';
 import { type ArgumentContract, readArguments } from '../../lib/commandArguments.js';
 import { tr } from '../../lib/i18nContext.js';
 import { resolveSearchEngine } from '../../lib/SearchEngine.js';

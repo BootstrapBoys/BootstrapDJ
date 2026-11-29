@@ -2,7 +2,7 @@ import type { Track } from 'shoukaku';
 import { LoadType } from 'shoukaku';
 
 import type { BootstrapClient } from '../core/index.js';
-import { trackKey } from '../core/player/TrackIdentity.js';
+import { trackKey } from '../data/TrackIdentity.js';
 import { getPlayLimits } from '../lib/PlayLimits.js';
 import { enqueuePlaylistTracks } from '../lib/PlaylistQueue.js';
 import { parsePlaylistRow } from '../lib/PlaylistRows.js';

@@ -1,4 +1,4 @@
-import { matchTrackKey, stableTrackKey } from '../core/player/TrackIdentity.js';
+import { matchTrackKey, stableTrackKey } from './TrackIdentity.js';
 import type { CollectionShare, Playlist, PrismaClient, Song } from '../generated/prisma/client.js';
 import { parsePlaylistRow } from '../lib/PlaylistRows.js';
 

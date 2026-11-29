@@ -2,7 +2,7 @@ import { LoadType, type Node, type Track } from 'shoukaku';
 import type { User } from 'discord.js';
 
 import type { Song } from '../Dispatcher.js';
-import { trackKey, trackSignature } from './TrackIdentity.js';
+import { trackKey, trackSignature } from '../../data/TrackIdentity.js';
 
 const YOUTUBE_SEARCH = 'ytmsearch';
 

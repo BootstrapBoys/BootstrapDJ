@@ -1,6 +1,6 @@
 import { PrismaBetterSqlite3 } from '@prisma/adapter-better-sqlite3';
 
-import { stableTrackKey } from '../core/player/TrackIdentity.js';
+import { stableTrackKey } from './TrackIdentity.js';
 import { PrismaClient } from '../generated/prisma/client.js';
 import { parsePlaylistRow } from '../lib/PlaylistRows.js';
 

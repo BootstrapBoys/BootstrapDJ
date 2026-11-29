@@ -7,7 +7,7 @@ import {
 import { randomBytes } from 'node:crypto';
 
 import { BootstrapClient, Command, Context } from '../../core/index.js';
-import { trackKey } from '../../core/player/TrackIdentity.js';
+import { trackKey } from '../../data/TrackIdentity.js';
 import {
     type ArgumentContract,
     type ArgumentSlot,

@@ -1,6 +1,6 @@
 import type { Track } from 'shoukaku';
 
-import type { Song } from '../Dispatcher.js';
+import type { Song } from '../core/Dispatcher.js';
 
 export function normalizeAuthor(value?: string): string {
     return (value ?? '').toLowerCase().replace(/\s+/g, ' ').trim();

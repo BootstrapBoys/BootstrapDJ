@@ -1,5 +1,5 @@
 import type { Song } from '../Dispatcher.js';
-import { trackKey, trackSignature } from './TrackIdentity.js';
+import { trackKey, trackSignature } from '../../data/TrackIdentity.js';
 
 /** Recent explicit requests kept as independent seed lanes. Newest is drawn
  * most often; the pool is additive and capped so a long session doesn't turn

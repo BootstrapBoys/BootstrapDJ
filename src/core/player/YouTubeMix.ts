@@ -2,7 +2,7 @@ import { LoadType, type Node, type Track } from 'shoukaku';
 
 import { incrementCounter } from '../../lib/PerformanceCounters.js';
 import type { Song } from '../Dispatcher.js';
-import { trackKey } from './TrackIdentity.js';
+import { trackKey } from '../../data/TrackIdentity.js';
 
 type MixCacheEntry = { at: number; tracks: Track[] };
 const relatedTracksCache = new Map<string, MixCacheEntry>();

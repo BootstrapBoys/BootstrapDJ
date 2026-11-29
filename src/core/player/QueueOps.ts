@@ -1,6 +1,6 @@
 import type { Song } from '../Dispatcher.js';
 import { AUTOPLAY_SEEDS } from './AutoplaySeeds.js';
-import { normalizeAuthor, trackKey, trackSignature } from './TrackIdentity.js';
+import { normalizeAuthor, trackKey, trackSignature } from '../../data/TrackIdentity.js';
 
 /** Round-robin queued tracks by requester so one user cannot occupy the next N slots. */
 export function fairPlayQueue(queue: Song[]): { queue: Song[]; added: number } {
