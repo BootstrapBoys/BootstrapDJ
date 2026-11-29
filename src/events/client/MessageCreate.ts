@@ -1,15 +1,12 @@
 import { GuildMember, Message, MessageReplyOptions, PermissionFlagsBits } from 'discord.js';
 
+import type Command from '../../core/Command.js';
 import { BootstrapClient, Context, Event } from '../../core/index.js';
 import { evaluateCommand, type GateMember } from '../../lib/CommandGate.js';
 import { matchPrefixCommand } from '../../lib/PrefixCommand.js';
 import { refreshStalePlayer } from '../../lib/PlayerResolver.js';
 import { COMMAND_FAILURE_MESSAGE } from '../../lib/reply.js';
 import { deleteAfterSeconds } from '../../lib/ResponseMode.js';
-
-function escapeRegex(value: string): string {
-    return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-}
 
 function gateMember(member: GuildMember): GateMember {
     return {
@@ -42,6 +39,23 @@ function editDistance(left: string, right: string): number {
         }
     }
     return table[left.length][right.length];
+}
+
+/**
+ * One message's prefix invocation, resolved once and routed on everywhere. The
+ * request channel and the command path both read this result, so a rule added
+ * here — mapping, custom alias, autocorrect, the bot mention — cannot apply to
+ * one and not the other.
+ */
+interface PrefixRequest {
+    /** Arguments after the command word, including any mapping expansion. */
+    args: string[];
+    /** The command this invocation resolves to; absent means "not a command". */
+    command?: Command;
+    /** The word as typed, when autocorrect supplied the command. */
+    correctedFrom?: string;
+    /** Guild settings read for autocorrect; the gate reuses this snapshot. */
+    settings: Record<string, string>;
 }
 
 export default class MessageCreate extends Event {
@@ -85,36 +99,68 @@ export default class MessageCreate extends Event {
         await message.delete().catch(() => {});
     }
 
+    /** Built-in command name or built-in alias, as the command path resolves them. */
+    private commandFor(name: string): Command | undefined {
+        const aliasTarget = this.client.aliases.get(name);
+        return (
+            this.client.commands.get(name) ??
+            (aliasTarget ? this.client.commands.get(aliasTarget) : undefined)
+        );
+    }
+
     /**
-     * The request channel treats unknown text as a song query. A real command
+     * The request channel treats unknown text as a song query; a real command
      * (including a mapping or custom alias) must still reach the normal path.
+     * One resolution answers both questions, so the routing decision and the
+     * command path cannot drift apart and each lookup runs once per message.
      */
-    private async isSetupCommand(
+    private async resolveRequest(
         message: Message<true>,
         guildPrefix: string,
-        userPrefix: string | null
-    ): Promise<boolean> {
-        const match = matchPrefixCommand(message.content, this.prefixList(guildPrefix, userPrefix));
-        if (!match) return false;
-        if (this.client.commands.has(match.name) || this.client.aliases.has(match.name)) {
-            return true;
-        }
+        userPrefix: string | null,
+        botId: string
+    ): Promise<PrefixRequest | null> {
+        const match = matchPrefixCommand(message.content, [
+            ...this.prefixList(guildPrefix, userPrefix),
+            `<@${botId}>`,
+            `<@!${botId}>`,
+        ]);
+        if (!match) return null;
 
+        const args = message.content.slice(match.prefix.length).trim().split(/ +/g);
+        let key = args.shift()?.toLowerCase();
+        if (!key) return null;
+
+        const settings = await this.client.db.getGuildSettings(message.guildId);
         const mapping = await this.client.db
-            .getCommandMapping(message.guildId, match.name, message.author.id)
+            .getCommandMapping(message.guildId, key, message.author.id)
             .catch(() => null);
-        const expansion = mapping?.expansion.trim().split(/ +/)[0]?.toLowerCase();
-        if (
-            expansion &&
-            (this.client.commands.has(expansion) || this.client.aliases.has(expansion))
-        ) {
-            return true;
+        if (mapping) {
+            const expanded = mapping.expansion.trim().split(/ +/g);
+            const mapped = expanded.shift()?.toLowerCase();
+            if (mapped) {
+                key = mapped;
+                args.unshift(...expanded);
+            }
         }
 
-        const alias = await this.client.db
-            .getCommandAlias(message.guildId, match.name, message.author.id)
-            .catch(() => null);
-        return Boolean(alias && this.client.commands.has(alias.command));
+        let command = this.commandFor(key);
+        if (!command) {
+            const customAlias = await this.client.db
+                .getCommandAlias(message.guildId, key, message.author.id)
+                .catch(() => null);
+            if (customAlias) command = this.client.commands.get(customAlias.command);
+        }
+        if (command) return { args, command, settings };
+
+        if (settings.autocorrect === 'true') {
+            const suggestion = this.closest(key);
+            const corrected = suggestion ? this.client.commands.get(suggestion) : undefined;
+            if (suggestion && corrected) {
+                return { args, command: corrected, correctedFrom: key, settings };
+            }
+        }
+        return { args, settings };
     }
 
     public async run(message: Message): Promise<unknown> {
@@ -130,10 +176,9 @@ export default class MessageCreate extends Event {
 
         const userPrefix = await this.client.db.getUserPrefix(message.guildId, message.author.id);
         const setup = await this.client.db.getSetup(message.guildId);
-        if (setup?.textId === message.channelId) {
-            if (!(await this.isSetupCommand(message, guild.prefix, userPrefix))) {
-                return this.client.emit('setupSystem', message);
-            }
+        const request = await this.resolveRequest(message, guild.prefix, userPrefix, botId);
+        if (setup?.textId === message.channelId && !request?.command) {
+            return this.client.emit('setupSystem', message);
         }
 
         if (new RegExp(`^<@!?${botId}>( |)$`).test(message.content)) {
@@ -142,57 +187,16 @@ export default class MessageCreate extends Event {
             });
         }
 
-        const prefixes = this.prefixList(guild.prefix, userPrefix);
-        const prefixPattern = new RegExp(
-            `^(<@!?${botId}>|${prefixes.map(prefix => escapeRegex(prefix)).join('|')})\\s*`
-        );
-        const matchedPrefix = message.content.match(prefixPattern);
-        if (!matchedPrefix) return;
-
-        const args = message.content.slice(matchedPrefix[0].length).trim().split(/ +/g);
-        let key = args.shift()?.toLowerCase();
-        if (!key) return;
-        const settings = await this.client.db.getGuildSettings(message.guildId);
-
-        const mapping = await this.client.db.getCommandMapping(
-            message.guildId,
-            key,
-            message.author.id
-        );
-        if (mapping) {
-            const expanded = mapping.expansion.trim().split(/ +/g);
-            const mapped = expanded.shift()?.toLowerCase();
-            if (mapped) {
-                key = mapped;
-                args.unshift(...expanded);
-            }
-        }
-
-        const aliasTarget = this.client.aliases.get(key);
-        let command =
-            this.client.commands.get(key) ??
-            (aliasTarget ? this.client.commands.get(aliasTarget) : undefined);
-        if (!command) {
-            const customAlias = await this.client.db.getCommandAlias(
-                message.guildId,
-                key,
-                message.author.id
-            );
-            if (customAlias) command = this.client.commands.get(customAlias.command);
-        }
-
-        if (!command && settings.autocorrect === 'true') {
-            const suggestion = this.closest(key);
-            const corrected = suggestion ? this.client.commands.get(suggestion) : undefined;
-            if (suggestion && corrected) {
-                command = corrected;
-                const prefix = guild.prefix.split(',')[0]?.trim() || this.client.config.prefix;
-                await reply({
-                    content: `Corrected \`${prefix}${key}\` to \`${prefix}${suggestion}\`.`,
-                });
-            }
-        }
+        if (!request) return;
+        const { args, command, settings, correctedFrom } = request;
         if (!command) return;
+
+        if (correctedFrom) {
+            const prefix = guild.prefix.split(',')[0]?.trim() || this.client.config.prefix;
+            await reply({
+                content: `Corrected \`${prefix}${correctedFrom}\` to \`${prefix}${command.name}\`.`,
+            });
+        }
 
         const gate = await evaluateCommand({
             client: this.client,
