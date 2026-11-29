@@ -1,8 +1,7 @@
 import { defineMusicCommand } from '../../lib/musicCommand.js';
+import { nextLoopMode } from '../../lib/LoopMode.js';
 import { tr } from '../../lib/i18nContext.js';
 import { replyOk } from '../../lib/reply.js';
-
-const NEXT_LOOP = { off: 'repeat', repeat: 'queue', queue: 'off' } as const;
 
 const LOOP_COPY: Record<string, string> = {
     repeat: 'commands:core.loopSong',
@@ -20,7 +19,7 @@ export default defineMusicCommand({
     aliases: ['loop'],
     dj: false,
     run: async ({ client, ctx, player }) => {
-        player.setLoop(NEXT_LOOP[player.loop]);
+        player.setLoop(nextLoopMode(player.loop));
         return await replyOk(client, ctx, tr(ctx, LOOP_COPY[player.loop]));
     },
 });

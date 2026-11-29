@@ -2,6 +2,7 @@ import { ButtonInteraction, EmbedBuilder, StringSelectMenuInteraction } from 'di
 
 import { BootstrapClient, Dispatcher, Event } from '../../core/index.js';
 import type { ControlButtonId } from '../../lib/Buttons.js';
+import { nextLoopMode } from '../../lib/LoopMode.js';
 import { translate } from '../../lib/i18n.js';
 import { buttonReply } from '../../lib/SetupSystem.js';
 import { checkDj } from '../player/TrackStart.js';
@@ -15,7 +16,6 @@ type ControlAction = (
 
 const VOLUME_STEP = 10;
 const SEEK_STEP_MS = 10_000;
-const LOOP_MODES: readonly Dispatcher['loop'][] = ['off', 'queue', 'repeat'];
 
 /**
  * Serves the persistent controls in the song-request channel and the compact
@@ -226,9 +226,7 @@ export default class SetupButtons extends Event {
         player: Dispatcher,
         messageId: string
     ): Promise<void> {
-        const index = LOOP_MODES.indexOf(player.loop);
-        const next = LOOP_MODES[(index + 1) % LOOP_MODES.length];
-        player.setLoop(next);
+        player.setLoop(nextLoopMode(player.loop));
         await this.confirm(
             interaction,
             await this.copy(interaction, 'loopSet', { mode: player.loop })

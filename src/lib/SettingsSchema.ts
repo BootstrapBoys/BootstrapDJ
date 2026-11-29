@@ -1,4 +1,5 @@
 import config from '../config.js';
+import { LOOP_MODES } from './LoopMode.js';
 import {
     DEFAULT_LANGUAGE,
     isSupportedLanguage,
@@ -14,7 +15,7 @@ export const AUTOPLAY_SOURCES = ['chart', 'curated', 'legacy'] as const;
 export type AutoplaySource = (typeof AUTOPLAY_SOURCES)[number];
 
 /** Loop modes `Queue.applyDefaults` honours; every other value is ignored there. */
-export const REPEAT_MODES = ['off', 'repeat', 'queue'] as const;
+export const REPEAT_MODES = LOOP_MODES;
 
 /** Settings stored as the exact strings `true`/`false`. */
 export const BOOLEAN_SETTINGS: ReadonlySet<string> = new Set([

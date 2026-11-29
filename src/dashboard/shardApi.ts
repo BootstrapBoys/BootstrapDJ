@@ -3,6 +3,7 @@ import type { Guild, GuildMember } from 'discord.js';
 
 import type Dispatcher from '../core/Dispatcher.js';
 import type { BootstrapClient } from '../core/index.js';
+import { type LoopMode, nextLoopMode } from '../lib/LoopMode.js';
 import { applyFilter } from './filters.js';
 
 /** What the signed-in viewer may do in one guild. */
@@ -52,7 +53,7 @@ export interface PlayerSnapshot {
     upcoming: Array<{ position: number; title: string; author: string; duration: number }>;
     volume: number;
     paused: boolean;
-    loop: 'off' | 'repeat' | 'queue';
+    loop: LoopMode;
     autoplay: boolean;
     activeFilters: string[];
     filterValues: Record<string, number>;
@@ -77,7 +78,6 @@ export interface ActionError {
 
 /** Dashboard preview of the queue: enough rows to fill the panel, no more. */
 const UPCOMING_LIMIT = 20;
-const LOOP_MODES: ReadonlyArray<'off' | 'repeat' | 'queue'> = ['off', 'repeat', 'queue'];
 
 async function memberOf(guild: Guild, userId: string): Promise<GuildMember | null> {
     const cached = guild.members.cache.get(userId);
@@ -179,11 +179,6 @@ export function dashboardPlayer(
     return { found: true, player: playerSnapshot(client.queue.get(guildId)) };
 }
 
-function nextLoop(current: 'off' | 'repeat' | 'queue'): 'off' | 'repeat' | 'queue' {
-    const index = LOOP_MODES.indexOf(current);
-    return LOOP_MODES[(index + 1) % LOOP_MODES.length];
-}
-
 function requireVolume(value: number): void {
     if (!Number.isFinite(value) || value < 0 || value > 200) {
         throw new Error('Volume must be 0–200');
@@ -225,7 +220,7 @@ export async function dashboardPlayerAction(
                 await player.persist();
                 break;
             case 'loop':
-                player.setLoop(nextLoop(player.loop));
+                player.setLoop(nextLoopMode(player.loop));
                 break;
             case 'volume':
                 requireVolume(value);

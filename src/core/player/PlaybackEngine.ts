@@ -1,8 +1,9 @@
+import type { LoopMode } from '../../lib/LoopMode.js';
 import { incrementCounter } from '../../lib/PerformanceCounters.js';
 import type { Song } from '../Dispatcher.js';
 import { recordPlayFailure } from './PlaybackFailure.js';
 
-export type LoopMode = 'off' | 'repeat' | 'queue';
+export type { LoopMode };
 
 /**
  * The playback model. Dispatcher owns the storage (its public fields are part

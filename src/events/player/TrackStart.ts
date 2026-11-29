@@ -14,6 +14,7 @@ import { type Song, toSaved } from '../../core/Dispatcher.js';
 import type { BootstrapClient, Dispatcher } from '../../core/index.js';
 import { Event } from '../../core/index.js';
 import { loudnessOf, volumeForLoudness } from '../../lib/Loudness.js';
+import { nextLoopMode } from '../../lib/LoopMode.js';
 import { translate } from '../../lib/i18n.js';
 import { trackStart } from '../../lib/SetupSystem.js';
 import { clearVoteSkip } from '../../lib/GuildPlaybackState.js';
@@ -339,8 +340,7 @@ export default class TrackStart extends Event {
                     await editPanel([]);
                     break;
                 case 'loop': {
-                    const modes: readonly Dispatcher['loop'][] = ['off', 'repeat', 'queue'];
-                    const next = modes[(modes.indexOf(dispatcher.loop) + 1) % modes.length];
+                    const next = nextLoopMode(dispatcher.loop);
                     dispatcher.setLoop(next);
                     const label =
                         next === 'queue'
