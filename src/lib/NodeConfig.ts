@@ -84,3 +84,15 @@ export function nodePriority(name: string, configuredNames: string[]): number {
 export function isPrimaryNode(name: string, configuredNames: string[]): boolean {
     return configuredNames.length > 0 && configuredNames[0] === name;
 }
+
+/**
+ * A configured node that is neither the primary nor a public fallback: it
+ * serves only while the primary is down, so its own outages are not incidents.
+ */
+export function isStandbyNode(name: string, configuredNames: string[]): boolean {
+    return (
+        !isFallbackNode(name) &&
+        configuredNames.includes(name) &&
+        !isPrimaryNode(name, configuredNames)
+    );
+}

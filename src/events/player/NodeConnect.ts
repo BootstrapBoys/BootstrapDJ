@@ -1,11 +1,8 @@
 import type { BootstrapClient } from '../../core/index.js';
 import { Event } from '../../core/index.js';
 import { sessionLeaseTtlMs } from '../../core/player/SessionRestorer.js';
-import { DEFAULT_LANGUAGE, translate } from '../../lib/i18n.js';
-import BotLog from '../../lib/BotLog.js';
-import { isPrimaryNode } from '../../lib/NodeConfig.js';
-import { endIncident, formatDuration } from '../../lib/NodeStatus.js';
-import { isFallbackNode } from '../../lib/PublicNodes.js';
+import { isStandbyNode } from '../../lib/NodeConfig.js';
+import { reportNodeReady } from '../../lib/NodeStatus.js';
 
 export default class NodeConnect extends Event {
     public constructor(client: BootstrapClient, file: string) {
@@ -14,38 +11,6 @@ export default class NodeConnect extends Event {
 
     private configuredNames(): string[] {
         return this.client.config.lavalink.map(option => option.name);
-    }
-
-    private isStandby(node: string): boolean {
-        const configured = this.configuredNames();
-        return (
-            !isFallbackNode(node) && configured.includes(node) && !isPrimaryNode(node, configured)
-        );
-    }
-
-    private report(node: string): void {
-        if (isFallbackNode(node)) {
-            this.client.logger.warn(
-                `Public fallback node "${node}" is handling playback — the configured nodes are still down.`
-            );
-            return;
-        }
-        const copy = (key: string, variables: Record<string, string | number> = {}): string =>
-            translate(
-                `longtail:events.nodes.${key}`,
-                this.client.config.defaultLanguage ?? DEFAULT_LANGUAGE,
-                variables
-            );
-        const recoveredMs = endIncident(node);
-        const message =
-            recoveredMs === null
-                ? copy('ready', { node })
-                : copy('recovered', {
-                      node,
-                      duration: formatDuration(recoveredMs),
-                  });
-        this.client.logger.success(message);
-        BotLog.send(this.client, message, 'success');
     }
 
     private switchBack(node: string): void {
@@ -111,11 +76,11 @@ export default class NodeConnect extends Event {
     }
 
     public async run(node: string): Promise<void> {
-        if (this.isStandby(node)) {
+        if (isStandbyNode(node, this.configuredNames())) {
             this.client.logger.info(`[nodes] standby node "${node}" is ready`);
             return;
         }
-        this.report(node);
+        reportNodeReady(this.client, node, 'connect');
         this.switchBack(node);
 
         const rows = await this.client.db.get_247();

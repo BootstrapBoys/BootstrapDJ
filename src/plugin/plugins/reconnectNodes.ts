@@ -3,6 +3,7 @@ import { Constants, type Node } from 'shoukaku';
 import type { BootstrapClient, Dispatcher } from '../../core/index.js';
 import BotLog from '../../lib/BotLog.js';
 import { DEFAULT_LANGUAGE, translate } from '../../lib/i18n.js';
+import { isPrimaryNode } from '../../lib/NodeConfig.js';
 import { formatDuration } from '../../lib/NodeStatus.js';
 import {
     findBestPublicNode,
@@ -24,7 +25,7 @@ const PROBE_COOLDOWN_MS = 60_000;
  */
 export class NodeWatchdog {
     private readonly client: BootstrapClient;
-    private readonly primaryName: string | undefined;
+    private readonly configuredNames: string[];
     private fallbackName: string | null = null;
     private downSince = 0;
     private lastProbeAt = 0;
@@ -37,7 +38,7 @@ export class NodeWatchdog {
 
     public constructor(client: BootstrapClient) {
         this.client = client;
-        this.primaryName = client.config.lavalink[0]?.name;
+        this.configuredNames = client.config.lavalink.map(option => option.name);
     }
 
     public start(): void {
@@ -104,11 +105,12 @@ export class NodeWatchdog {
         }
     }
 
-    /** The connected node that owns `config.lavalink[0]`, if any. */
+    /** The connected node that owns the first configured slot, if any. */
     private primaryNode(): Node | undefined {
-        if (!this.primaryName) return undefined;
         return [...this.client.shoukaku.nodes.values()].find(
-            node => node.state === Constants.State.CONNECTED && node.name === this.primaryName
+            node =>
+                node.state === Constants.State.CONNECTED &&
+                isPrimaryNode(node.name, this.configuredNames)
         );
     }
 

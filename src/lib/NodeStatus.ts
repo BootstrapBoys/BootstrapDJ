@@ -7,6 +7,12 @@
  * "destroyed with code 1001 and reason", which reads like a crash.
  */
 
+import type { BootstrapClient } from '../core/index.js';
+
+import BotLog from './BotLog.js';
+import { DEFAULT_LANGUAGE, translate } from './i18n.js';
+import { isFallbackNode } from './PublicNodes.js';
+
 export interface CloseCodeInfo {
     summary: string;
     /** True when the server is expected to come back without intervention. */
@@ -114,6 +120,42 @@ export function endIncident(node: string, now: number = Date.now()): number | nu
     if (!incident) return null;
     incidents.delete(node);
     return now - incident.startedAt;
+}
+
+/** First connection and reconnect word the same recovery differently. */
+export type NodeReadyKind = 'connect' | 'reconnect';
+
+/**
+ * Report that a node is online. A recovery ends that node's incident and posts
+ * one success line; a public fallback is a warning because the configured nodes
+ * are still down. Callers return before this for a configured standby.
+ */
+export function reportNodeReady(client: BootstrapClient, node: string, kind: NodeReadyKind): void {
+    if (isFallbackNode(node)) {
+        client.logger.warn(
+            kind === 'connect'
+                ? `Public fallback node "${node}" is handling playback — the configured nodes are still down.`
+                : `Public fallback node "${node}" reconnected — the configured nodes are still down.`
+        );
+        return;
+    }
+
+    const copy = (key: string, variables: Record<string, string | number> = {}): string =>
+        translate(
+            `longtail:events.nodes.${key}`,
+            client.config.defaultLanguage ?? DEFAULT_LANGUAGE,
+            variables
+        );
+    const recoveredMs = endIncident(node);
+    const message =
+        recoveredMs === null
+            ? copy(kind === 'connect' ? 'ready' : 'reconnected', { node })
+            : copy('recovered', {
+                  node,
+                  duration: formatDuration(recoveredMs),
+              });
+    client.logger.success(message);
+    BotLog.send(client, message, 'success');
 }
 
 export function resetNodeStatus(): void {

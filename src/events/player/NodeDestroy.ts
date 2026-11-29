@@ -2,7 +2,7 @@ import type { BootstrapClient } from '../../core/index.js';
 import { Event } from '../../core/index.js';
 import { DEFAULT_LANGUAGE, translate } from '../../lib/i18n.js';
 import BotLog from '../../lib/BotLog.js';
-import { isPrimaryNode } from '../../lib/NodeConfig.js';
+import { isStandbyNode } from '../../lib/NodeConfig.js';
 import { beginIncident, describeCloseCode, formatDuration } from '../../lib/NodeStatus.js';
 import { isFallbackNode, markFallbackFailed } from '../../lib/PublicNodes.js';
 
@@ -41,11 +41,7 @@ export default class NodeDestroy extends Event {
 
     public async run(node: string, code: number, reason: string): Promise<void> {
         const configured = this.client.config.lavalink.map(option => option.name);
-        if (
-            !isFallbackNode(node) &&
-            configured.includes(node) &&
-            !isPrimaryNode(node, configured)
-        ) {
+        if (isStandbyNode(node, configured)) {
             this.client.logger.warn(`[nodes] standby node "${node}" disconnected`);
             return;
         }

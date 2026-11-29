@@ -2,7 +2,7 @@ import type { BootstrapClient } from '../../core/index.js';
 import { Event } from '../../core/index.js';
 import { DEFAULT_LANGUAGE, translate } from '../../lib/i18n.js';
 import BotLog from '../../lib/BotLog.js';
-import { isPrimaryNode } from '../../lib/NodeConfig.js';
+import { isStandbyNode } from '../../lib/NodeConfig.js';
 import {
     beginIncident,
     formatDuration,
@@ -34,11 +34,7 @@ export default class NodeError extends Event {
     public async run(node: string, error: unknown): Promise<void> {
         const detail = formatNodeError(error);
         const configured = this.client.config.lavalink.map(option => option.name);
-        if (
-            !isFallbackNode(node) &&
-            configured.includes(node) &&
-            !isPrimaryNode(node, configured)
-        ) {
+        if (isStandbyNode(node, configured)) {
             this.client.logger.debug(`[nodes] standby node "${node}" error: ${detail}`);
             return;
         }
