@@ -11,6 +11,9 @@ import {
     StringSelectMenuInteraction,
 } from 'discord.js';
 import { existsSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
 import { LoadType } from 'shoukaku';
 
 import type { Song } from '../core/Dispatcher.js';
@@ -22,9 +25,15 @@ import { queuePlayTracks, resolvePlayTracks } from './PlayRequest.js';
 import { deleteAfterSeconds } from './ResponseMode.js';
 import { translate } from './i18n.js';
 
-const LIVE_BADGE_PATH = '/root/EarlTheEar/assets/live.png';
+/** Shipped with the repo; resolved from this module, so cwd and pm2 do not matter. */
+const LIVE_BADGE_PATH = path.resolve(
+    path.dirname(fileURLToPath(import.meta.url)),
+    '../../assets/live.png'
+);
 const TWO_WEEKS_MS = 14 * 24 * 60 * 60 * 1000;
 const MOCK_PURGE_PASSES = 10;
+
+let badgeMissingLogged = false;
 
 type SetupInteraction = ButtonInteraction<'cached'> | StringSelectMenuInteraction<'cached'>;
 
@@ -62,7 +71,17 @@ function withLiveBadge(client: BootstrapClient, embed: EmbedBuilder): MockPayloa
     if (client.config.earlLiveBadgeUrl) {
         return { embeds: [embed.setThumbnail(client.config.earlLiveBadgeUrl)] };
     }
-    if (!existsSync(LIVE_BADGE_PATH)) return { embeds: [embed] };
+    if (!existsSync(LIVE_BADGE_PATH)) {
+        // The badge ships with the repo, so a miss is a packaging error, not a
+        // runtime choice: say it once instead of dropping the badge silently.
+        if (!badgeMissingLogged) {
+            badgeMissingLogged = true;
+            client.logger.warn(
+                `[setup] LIVE badge asset is missing at ${LIVE_BADGE_PATH}; the badge will not render`
+            );
+        }
+        return { embeds: [embed] };
+    }
     return {
         embeds: [embed.setThumbnail('attachment://earl-live.png')],
         files: [new AttachmentBuilder(LIVE_BADGE_PATH, { name: 'earl-live.png' })],
