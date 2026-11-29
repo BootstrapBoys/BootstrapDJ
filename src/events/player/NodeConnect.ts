@@ -4,6 +4,10 @@ import { sessionLeaseTtlMs } from '../../core/player/SessionRestorer.js';
 import { isStandbyNode } from '../../lib/NodeConfig.js';
 import { reportNodeReady } from '../../lib/NodeStatus.js';
 
+/** A lease write that fails is retried; contention is not retried. */
+const REJOIN_ATTEMPTS = 3;
+const REJOIN_RETRY_MS = 5_000;
+
 export default class NodeConnect extends Event {
     public constructor(client: BootstrapClient, file: string) {
         super(client, file, { name: 'nodeConnect' });
@@ -31,7 +35,27 @@ export default class NodeConnect extends Event {
             );
     }
 
-    private async rejoin247(guildId: string): Promise<void> {
+    /**
+     * Rejoin on the lease or not at all. `false` from `claim` means a live
+     * lease belongs to another bot, which is final; anything that throws is a
+     * failed write, which is logged and retried because this path has no
+     * heartbeat behind it.
+     */
+    private async rejoin247(guildId: string, attempt: number = 1): Promise<void> {
+        try {
+            await this.attemptRejoin247(guildId);
+        } catch (error) {
+            const retrying = attempt < REJOIN_ATTEMPTS;
+            this.client.logger.warn(
+                `[nodes] 24/7 rejoin of ${guildId} failed (attempt ${attempt}/${REJOIN_ATTEMPTS}, ${retrying ? `retrying in ${REJOIN_RETRY_MS / 1000}s` : 'giving up'}): ${error}`
+            );
+            if (retrying) {
+                setTimeout(() => void this.rejoin247(guildId, attempt + 1), REJOIN_RETRY_MS);
+            }
+        }
+    }
+
+    private async attemptRejoin247(guildId: string): Promise<void> {
         const guild = this.client.guilds.cache.get(guildId);
         const bot = this.client.user;
         if (!guild || !bot) return;
@@ -47,14 +71,12 @@ export default class NodeConnect extends Event {
         if (lease && lease.expiresAt.getTime() > Date.now() && lease.botId !== bot.id) return;
         if (!lease && !(await this.client.preferredBotStatus(guildId)).allowed) return;
 
-        const claimed = await this.client.db.sessions
-            .claim(
-                guildId,
-                bot.id,
-                this.client.config.botName || bot.username,
-                sessionLeaseTtlMs(this.client)
-            )
-            .catch(() => false);
+        const claimed = await this.client.db.sessions.claim(
+            guildId,
+            bot.id,
+            this.client.config.botName || bot.username,
+            sessionLeaseTtlMs(this.client)
+        );
         if (!claimed) return;
 
         if (

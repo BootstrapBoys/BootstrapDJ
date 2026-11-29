@@ -197,9 +197,23 @@ export async function restoreSessions(client: BootstrapClient): Promise<void> {
     await Promise.all(
         sessions.map(async session => {
             if (!client.guilds.cache.has(session.guildId)) return;
-            const claimed = await client.db.sessions
-                .claim(session.guildId, botUser.id, botName, sessionLeaseTtlMs(client))
-                .catch(() => false);
+            let claimed: boolean;
+            try {
+                claimed = await client.db.sessions.claim(
+                    session.guildId,
+                    botUser.id,
+                    botName,
+                    sessionLeaseTtlMs(client)
+                );
+            } catch (error) {
+                // A failed write is not contention: keep the row (and the
+                // saved queue) so the handoff tick can claim it on a later
+                // pass instead of silently skipping this guild.
+                client.logger.warn(
+                    `[session] ${session.guildId}: lease claim failed, keeping the saved queue: ${error}`
+                );
+                return;
+            }
             if (!claimed) return;
             await restoreSession(client, session, botUser);
             if (!client.queue.has(session.guildId)) {
@@ -327,7 +341,11 @@ export async function restoreSession(
         const refreshLease = (): void => {
             void client.db.sessions
                 .claim(guildId, botUser.id, botName, sessionLeaseTtlMs(client))
-                .catch(() => false);
+                .catch(error =>
+                    client.logger.debug(
+                        `[session] ${guildId}: lease refresh failed while waiting for a listener: ${error}`
+                    )
+                );
         };
         if (!(await waitForListeners(voiceChannel, window, 1000, refreshLease))) {
             return await drop(`${guild.name}: voice channel stayed empty, saved queue cleared`);

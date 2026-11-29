@@ -22,6 +22,14 @@ export class SessionStore {
         return await this.prisma.botPresence.findUnique({ where: { botId } });
     }
 
+    /**
+     * Take the lease for a guild, or report that someone else holds it.
+     *
+     * `false` is contention — a live lease belongs to a different bot, which
+     * is a normal outcome for a standby. A write that fails (locked file,
+     * closed connection, schema drift) is not contention: it rejects so the
+     * caller can log it and retry instead of leaving the guild unclaimed.
+     */
     public async claim(
         guildId: string,
         botId: string,
@@ -30,23 +38,18 @@ export class SessionStore {
     ): Promise<boolean> {
         const now = new Date();
         const expiresAt = new Date(now.getTime() + ttlMs);
-        try {
-            return await this.prisma.$transaction(async tx => {
-                const lease = await tx.sessionLease.findUnique({ where: { guildId } });
-                if (lease && lease.botId !== botId && lease.expiresAt.getTime() > now.getTime()) {
-                    return false;
-                }
-                await tx.sessionLease.upsert({
-                    where: { guildId },
-                    create: { guildId, botId, botName, expiresAt },
-                    update: { botId, botName, expiresAt },
-                });
-                return true;
+        return await this.prisma.$transaction(async tx => {
+            const lease = await tx.sessionLease.findUnique({ where: { guildId } });
+            if (lease && lease.botId !== botId && lease.expiresAt.getTime() > now.getTime()) {
+                return false;
+            }
+            await tx.sessionLease.upsert({
+                where: { guildId },
+                create: { guildId, botId, botName, expiresAt },
+                update: { botId, botName, expiresAt },
             });
-        } catch {
-            // A busy SQLite write is retried by the next heartbeat.
-            return false;
-        }
+            return true;
+        });
     }
 
     public async lease(guildId: string): Promise<SessionLease | null> {
