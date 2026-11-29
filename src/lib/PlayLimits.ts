@@ -22,8 +22,8 @@ export type PlayLimits = {
 
 /** Read per-guild playback limits once per command invocation. */
 export async function getPlayLimits(client: BootstrapClient, guildId: string): Promise<PlayLimits> {
-    const settings: Record<string, string> = await client.db
-        .getGuildSettings(guildId)
+    const settings: Record<string, string> = await client.db.guilds
+        .settings(guildId)
         .catch(() => ({}));
     // Caps fall back to the same table `/settings` and the dashboard report, so
     // the advertised and enforced defaults cannot drift apart. The queue cap

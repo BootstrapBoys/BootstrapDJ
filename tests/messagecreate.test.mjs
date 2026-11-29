@@ -58,16 +58,26 @@ function makeHarness({ content, setupTextId = 'setup-channel' }) {
             setupEmitted += 1;
         },
         db: {
-            getSetup: async () => (setupTextId ? { textId: setupTextId } : null),
-            get: async () => ({ prefix: '!' }),
-            getUserPrefix: async () => null,
-            getGuildSettings: async () => ({ deleteafter: '0' }),
-            getCommandMapping: async () => null,
-            getCommandAlias: async () => null,
-            isCommandAllowed: async () => true,
-            getDj: async () => null,
-            getRoles: async () => [],
-            recordCommand: async () => {},
+            setup: {
+                getSetup: async () => (setupTextId ? { textId: setupTextId } : null),
+            },
+            guilds: {
+                get: async () => ({ prefix: '!' }),
+                settings: async () => ({ deleteafter: '0' }),
+            },
+            users: {
+                prefix: async () => null,
+            },
+            permissions: {
+                getCommandMapping: async () => null,
+                getCommandAlias: async () => null,
+                isCommandAllowed: async () => true,
+                getDj: async () => null,
+                getRoles: async () => [],
+            },
+            stats: {
+                recordCommand: async () => {},
+            },
         },
         preferredBotStatus: async () => ({ allowed: true, name: null }),
         logger: { error: console.error, warn: console.warn },

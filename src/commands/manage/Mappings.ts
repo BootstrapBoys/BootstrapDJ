@@ -144,7 +144,10 @@ export default class Mappings extends Command {
 
         switch (action) {
             case 'list': {
-                const mappings = await client.db.listCommandMappings(guild.id, author.id);
+                const mappings = await client.db.permissions.listCommandMappings(
+                    guild.id,
+                    author.id
+                );
                 if (mappings.length === 0) {
                     return await this.reply(client, ctx, this.copy(ctx, 'noMappings'));
                 }
@@ -162,7 +165,11 @@ export default class Mappings extends Command {
                 });
             }
             case 'clear': {
-                const removed = await client.db.clearCommandMappings(guild.id, scope, userId);
+                const removed = await client.db.permissions.clearCommandMappings(
+                    guild.id,
+                    scope,
+                    userId
+                );
                 return await this.reply(
                     client,
                     ctx,
@@ -181,7 +188,12 @@ export default class Mappings extends Command {
         }
 
         if (action === 'remove') {
-            const removed = await client.db.deleteCommandMapping(guild.id, scope, userId, trigger);
+            const removed = await client.db.permissions.deleteCommandMapping(
+                guild.id,
+                scope,
+                userId,
+                trigger
+            );
             return await ctx.sendMessage({
                 embeds: [
                     client
@@ -219,7 +231,7 @@ export default class Mappings extends Command {
             );
         }
 
-        await client.db.setCommandMapping(guild.id, scope, userId, trigger, expansion);
+        await client.db.permissions.setCommandMapping(guild.id, scope, userId, trigger, expansion);
         return await ctx.sendMessage({
             embeds: [
                 client

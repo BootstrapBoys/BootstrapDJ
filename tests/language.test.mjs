@@ -11,8 +11,10 @@ function fakeClient() {
         config: { defaultLanguage: 'en-US' },
         color: { main: 0x2f3136, red: 0xff0000 },
         db: {
-            setGuildSetting: async (guildId, key, value) => {
-                writes.push({ guildId, key, value });
+            guilds: {
+                setSetting: async (guildId, key, value) => {
+                    writes.push({ guildId, key, value });
+                },
             },
         },
         embed: () => {

@@ -30,8 +30,8 @@ export default class SetupSystem extends Event {
         const botUser = this.client.user;
         if (!member || !me || !botUser) return;
 
-        const settings = await this.client.db
-            .getGuildSettings(message.guildId)
+        const settings = await this.client.db.guilds
+            .settings(message.guildId)
             .catch(() => ({}) as Record<string, string>);
         const language = settings.language ?? this.client.config.defaultLanguage;
         const copy = (key: string, variables: Record<string, string | number> = {}): string =>

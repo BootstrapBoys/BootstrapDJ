@@ -34,10 +34,14 @@ function makeQueueClient(settings = {}) {
             debug: () => {},
         },
         db: {
-            getGuildSettings: async () => settings,
-            claimSessionLease: async () => {
-                calls.leases += 1;
-                return true;
+            guilds: {
+                settings: async () => settings,
+            },
+            sessions: {
+                claim: async () => {
+                    calls.leases += 1;
+                    return true;
+                },
             },
         },
         shoukaku: {
@@ -104,7 +108,7 @@ test('a player is not registered until its defaults are applied', async () => {
     const settingsGate = new Promise(resolve => {
         releaseSettings = resolve;
     });
-    harness.client.db.getGuildSettings = async () => {
+    harness.client.db.guilds.settings = async () => {
         await settingsGate;
         return { defaultvolume: '25', defaultshuffle: 'true' };
     };

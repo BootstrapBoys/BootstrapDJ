@@ -22,14 +22,16 @@ function makeHarness() {
         embed: () => new EmbedBuilder(),
         color: { red: 0xff0000, green: 0x00ff00, main: 0x2f3136 },
         db: {
-            getDj: async () => ({ mode: true }),
-            getRoles: async () => roles,
-            removeRole: async (_guildId, roleId) => {
-                calls.removed.push(roleId);
-                roles = roles.filter(entry => entry.roleId !== roleId);
-            },
-            setDj: async (_guildId, mode) => {
-                calls.mode.push(mode);
+            permissions: {
+                getDj: async () => ({ mode: true }),
+                getRoles: async () => roles,
+                removeRole: async (_guildId, roleId) => {
+                    calls.removed.push(roleId);
+                    roles = roles.filter(entry => entry.roleId !== roleId);
+                },
+                setDj: async (_guildId, mode) => {
+                    calls.mode.push(mode);
+                },
             },
         },
     };
@@ -66,7 +68,7 @@ test('removing the last DJ role also disables DJ mode', async () => {
 
 test('clearing DJ roles disables DJ mode', async () => {
     const harness = makeHarness();
-    harness.client.db.clearRoles = async () => {};
+    harness.client.db.permissions.clearRoles = async () => {};
 
     await new Dj({ config: {}, logger: {} }).run(harness.client, harness.ctx, ['clear']);
 

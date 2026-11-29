@@ -62,7 +62,7 @@ export default class VoiceStateUpdate extends Event {
         if (!state.channelId || state.channelId !== meChannelId) return;
         if (!state.member || state.member.user.bot) return;
         this.cancel(state.guild.id);
-        const stay = await this.client.db.get_247(state.guild.id).catch(() => null);
+        const stay = await this.client.db.setup.get_247(state.guild.id).catch(() => null);
         if (!stay) return;
         player.pauseWhenEmpty = false;
         player.resume247();
@@ -77,7 +77,7 @@ export default class VoiceStateUpdate extends Event {
         const player = this.client.queue.get(guildId);
         if (!player) return;
 
-        const settings = await this.client.db.getGuildSettings(guildId);
+        const settings = await this.client.db.guilds.settings(guildId);
         const configuredWait = Number(settings.timeoutlisteners ?? 5);
         const waitSeconds =
             Number.isFinite(configuredWait) && configuredWait >= 0 ? configuredWait : 5;
@@ -124,7 +124,7 @@ export default class VoiceStateUpdate extends Event {
             return;
         }
 
-        const stay = await this.client.db.get_247(guildId).catch(() => null);
+        const stay = await this.client.db.setup.get_247(guildId).catch(() => null);
         if (stay) {
             this.cancel(guildId);
             player.pauseWhenEmpty = true;

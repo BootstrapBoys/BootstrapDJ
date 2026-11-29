@@ -37,7 +37,7 @@ export default defineMusicCommand({
             });
         }
         const listeners = channel.members.filter(member => !member.user.bot).size;
-        const settings = await client.db.getGuildSettings(guild.id);
+        const settings = await client.db.guilds.settings(guild.id);
         if (settings.voteskip === 'false') {
             return await ctx.sendMessage({
                 embeds: [

@@ -96,10 +96,10 @@ export default class QueueEnd extends Event {
             return;
         }
 
-        const stay = await this.client.db.get_247(guild.id).catch(() => null);
+        const stay = await this.client.db.setup.get_247(guild.id).catch(() => null);
         if (stay) return;
 
-        const settings = await this.client.db.getGuildSettings(guild.id);
+        const settings = await this.client.db.guilds.settings(guild.id);
         if (
             dispatcher.loop !== 'off' ||
             dispatcher.current ||

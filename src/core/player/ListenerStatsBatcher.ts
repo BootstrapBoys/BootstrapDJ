@@ -64,7 +64,7 @@ export class ListenerStatsBatcher {
         if (!this.pending.size) return;
         const rows = [...this.pending.values()];
         this.pending.clear();
-        const request = client.db.recordListenerStatsBatch(rows).catch(() => {
+        const request = client.db.stats.recordListenerStatsBatch(rows).catch(() => {
             // A failed transaction committed nothing; keep the samples for the
             // next minute instead of silently losing them.
             for (const row of rows) this.add(row.guildId, [row]);

@@ -44,7 +44,9 @@ function makeHarness({ existing = null, settings = {}, envChannel = '' } = {}) {
         queue,
         config: { dashboardVoiceChannelId: envChannel },
         db: {
-            getGuildSettings: async () => settings,
+            guilds: {
+                settings: async () => settings,
+            },
         },
     };
     return { client, player, created: () => created };

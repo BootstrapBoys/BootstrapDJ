@@ -10,8 +10,10 @@ function makeClient() {
     return {
         config,
         db: {
-            getGuildSettings: async () => ({}),
-            getAutoplaySetting: async () => null,
+            guilds: {
+                settings: async () => ({}),
+                autoplay: async () => null,
+            },
         },
     };
 }

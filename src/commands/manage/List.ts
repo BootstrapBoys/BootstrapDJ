@@ -60,7 +60,7 @@ export default class List extends Command {
         const target = await this.target(client, ctx);
         if (!target) return;
 
-        const playlists = await client.db.getPlaylists(target.id);
+        const playlists = await client.db.playlists.list(target.id);
         const own = target.id === ctx.author?.id;
         const embed = client.embed().setColor(client.color.main);
 

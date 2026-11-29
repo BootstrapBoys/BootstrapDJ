@@ -115,12 +115,12 @@ export default class Dj extends Command {
         const guild = ctx.guild;
         if (!guild) return;
         const { sub, role } = this.select(ctx, args);
-        const record = await client.db.getDj(guild.id);
+        const record = await client.db.permissions.getDj(guild.id);
 
         switch (sub) {
             case 'add': {
                 if (!role) return await this.reply(client, ctx, this.copy(ctx, 'roleRequiredAdd'));
-                const roles = await client.db.getRoles(guild.id);
+                const roles = await client.db.permissions.getRoles(guild.id);
                 if (roles.some(entry => entry.roleId === role.id)) {
                     return await this.reply(
                         client,
@@ -128,14 +128,14 @@ export default class Dj extends Command {
                         this.copy(ctx, 'alreadyAdded', { id: role.id })
                     );
                 }
-                await client.db.addRole(guild.id, role.id);
-                await client.db.setDj(guild.id, true);
+                await client.db.permissions.addRole(guild.id, role.id);
+                await client.db.permissions.setDj(guild.id, true);
                 return await this.reply(client, ctx, this.copy(ctx, 'added', { id: role.id }));
             }
             case 'remove': {
                 if (!role)
                     return await this.reply(client, ctx, this.copy(ctx, 'roleRequiredRemove'));
-                const roles = await client.db.getRoles(guild.id);
+                const roles = await client.db.permissions.getRoles(guild.id);
                 if (!roles.some(entry => entry.roleId === role.id)) {
                     return await this.reply(
                         client,
@@ -143,11 +143,11 @@ export default class Dj extends Command {
                         this.copy(ctx, 'notAdded', { id: role.id })
                     );
                 }
-                await client.db.removeRole(guild.id, role.id);
-                const remaining = await client.db.getRoles(guild.id);
+                await client.db.permissions.removeRole(guild.id, role.id);
+                const remaining = await client.db.permissions.getRoles(guild.id);
                 // DJ mode with no roles left locks out every non-manager.
                 if (remaining.length === 0 && record?.mode) {
-                    await client.db.setDj(guild.id, false);
+                    await client.db.permissions.setDj(guild.id, false);
                     return await this.reply(
                         client,
                         ctx,
@@ -158,8 +158,8 @@ export default class Dj extends Command {
             }
             case 'clear':
                 if (!record) return await this.reply(client, ctx, this.copy(ctx, 'noRolesToClear'));
-                await client.db.clearRoles(guild.id);
-                if (record.mode) await client.db.setDj(guild.id, false);
+                await client.db.permissions.clearRoles(guild.id);
+                if (record.mode) await client.db.permissions.setDj(guild.id, false);
                 return await this.reply(
                     client,
                     ctx,
@@ -169,7 +169,7 @@ export default class Dj extends Command {
                 if (!record)
                     return await this.reply(client, ctx, this.copy(ctx, 'noRolesToToggle'));
                 const enabled = !record.mode;
-                await client.db.setDj(guild.id, enabled);
+                await client.db.permissions.setDj(guild.id, enabled);
                 return await this.reply(
                     client,
                     ctx,

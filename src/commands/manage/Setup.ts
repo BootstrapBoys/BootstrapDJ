@@ -79,7 +79,7 @@ export default class Setup extends Command {
         const me = client.user;
         if (!guild || !me) return;
 
-        const existing = await client.db.getSetup(guild.id);
+        const existing = await client.db.setup.getSetup(guild.id);
         if (existing?.textId && existing.messageId) {
             return await this.reply(client, ctx, this.copy(ctx, 'exists'), client.color.red);
         }
@@ -126,7 +126,7 @@ export default class Setup extends Command {
             components: getButtons(),
         });
 
-        await client.db.setSetup(guild.id, channel.id, mock.id);
+        await client.db.setup.setSetup(guild.id, channel.id, mock.id);
         startSetupJanitor(client, guild.id);
         return await this.reply(
             client,
@@ -139,12 +139,12 @@ export default class Setup extends Command {
     private async deleteChannel(client: BootstrapClient, ctx: Context): Promise<unknown> {
         const guild = ctx.guild;
         if (!guild) return;
-        const setup = await client.db.getSetup(guild.id);
+        const setup = await client.db.setup.getSetup(guild.id);
         if (!setup) {
             return await this.reply(client, ctx, this.copy(ctx, 'notExist'), client.color.red);
         }
 
-        await client.db.deleteSetup(guild.id);
+        await client.db.setup.deleteSetup(guild.id);
         stopSetupJanitor(guild.id);
         await guild.channels.cache
             .get(setup.textId)
@@ -156,7 +156,7 @@ export default class Setup extends Command {
     private async channelInfo(client: BootstrapClient, ctx: Context): Promise<unknown> {
         const guild = ctx.guild;
         if (!guild) return;
-        const setup = await client.db.getSetup(guild.id);
+        const setup = await client.db.setup.getSetup(guild.id);
         const channel = setup ? guild.channels.cache.get(setup.textId) : undefined;
         if (!channel) {
             return await this.reply(client, ctx, this.copy(ctx, 'notExist'), client.color.red);

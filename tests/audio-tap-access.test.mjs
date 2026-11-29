@@ -27,11 +27,15 @@ function makeClient({
     return {
         guilds: { cache: new Map([[GUILD, guild]]) },
         db: {
-            getRoles: async () => [],
-            getGuildSettings: async () => ({
-                audiotapallowall: allowAll,
-                audiotaproles: roles,
-            }),
+            permissions: {
+                getRoles: async () => [],
+            },
+            guilds: {
+                settings: async () => ({
+                    audiotapallowall: allowAll,
+                    audiotaproles: roles,
+                }),
+            },
         },
     };
 }

@@ -13,7 +13,7 @@ export async function resolveGuildSearchEngine(
 ): Promise<string> {
     if (!guildId) return client.config.searchEngine;
     const loaded: Record<string, string> =
-        settings ?? (await client.db.getGuildSettings(guildId).catch(() => ({})));
+        settings ?? (await client.db.guilds.settings(guildId).catch(() => ({})));
     return loaded.searchtype || client.config.searchEngine;
 }
 

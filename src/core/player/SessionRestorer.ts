@@ -126,7 +126,7 @@ async function legacyRequesterIds(
 ): Promise<Map<string, string>> {
     const map = new Map<string, string>();
     if (!tracks.some(track => !track.requester)) return map;
-    const rows = await client.db.getRecentTracks(guildId, 100).catch(() => []);
+    const rows = await client.db.sessions.recent(guildId, 100).catch(() => []);
     for (const row of rows) {
         // An earlier restore recorded the bot on this URI; the original
         // requester is the newest non-bot row for it.
@@ -182,7 +182,7 @@ export async function restoreSessions(client: BootstrapClient): Promise<void> {
     // In a multi-bot deployment only the first preferred bot restores on boot;
     // the others take over later through the lease watchdog.
     if (!client.shard && client.config.botPriority >= 0 && client.config.botPriority !== 0) return;
-    const sessions = await client.db.getSessions();
+    const sessions = await client.db.sessions.all();
     if (!sessions.length) return;
     client.logger.info(
         `[session] boot restore priority=${client.config.botPriority} sessions=${sessions.length}`
@@ -197,13 +197,13 @@ export async function restoreSessions(client: BootstrapClient): Promise<void> {
     await Promise.all(
         sessions.map(async session => {
             if (!client.guilds.cache.has(session.guildId)) return;
-            const claimed = await client.db
-                .claimSessionLease(session.guildId, botUser.id, botName, sessionLeaseTtlMs(client))
+            const claimed = await client.db.sessions
+                .claim(session.guildId, botUser.id, botName, sessionLeaseTtlMs(client))
                 .catch(() => false);
             if (!claimed) return;
             await restoreSession(client, session, botUser);
             if (!client.queue.has(session.guildId)) {
-                await client.db.releaseSessionLease(session.guildId, botUser.id).catch(() => {});
+                await client.db.sessions.release(session.guildId, botUser.id).catch(() => {});
             }
         })
     );
@@ -304,7 +304,7 @@ export async function restoreSession(
         return await drop(`guild ${guildId}: saved channel is not a voice channel`);
     }
 
-    const setup = await client.db.getSetup(guildId);
+    const setup = await client.db.setup.getSetup(guildId);
     if (textChannel instanceof TextChannel) {
         await clearStaleNowPlaying(client, textChannel, setup?.messageId ?? null);
     }
@@ -313,7 +313,7 @@ export async function restoreSession(
     // does not trigger the "everyone left" sweep. Wait a short window for
     // someone to arrive before discarding the queue. 24/7 and the configured
     // browser-only channel skip the wait.
-    const stay = await client.db.get_247(guildId);
+    const stay = await client.db.setup.get_247(guildId);
     const dashboardChannel = await resolveDashboardVoiceChannelId(client, guildId);
     const browserOnly = Boolean(dashboardChannel && voiceChannel.id === dashboardChannel);
     if (!stay && !browserOnly && !hasListeners(voiceChannel.members.values())) {
@@ -325,8 +325,8 @@ export async function restoreSession(
         }
         const botName = client.config.botName || botUser.username;
         const refreshLease = (): void => {
-            void client.db
-                .claimSessionLease(guildId, botUser.id, botName, sessionLeaseTtlMs(client))
+            void client.db.sessions
+                .claim(guildId, botUser.id, botName, sessionLeaseTtlMs(client))
                 .catch(() => false);
         };
         if (!(await waitForListeners(voiceChannel, window, 1000, refreshLease))) {

@@ -124,7 +124,7 @@ export async function scheduleDashboardCleanupFromSettings(
 ): Promise<void> {
     let seconds = DEFAULT_EMPTY_SECONDS;
     try {
-        const settings = await client.db.getGuildSettings(guildId);
+        const settings = await client.db.guilds.settings(guildId);
         const configured = Number(settings.timeoutlisteners ?? DEFAULT_EMPTY_SECONDS);
         if (Number.isFinite(configured) && configured >= 0) seconds = configured;
     } catch {

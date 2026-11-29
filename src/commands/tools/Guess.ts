@@ -62,7 +62,7 @@ export default class Guess extends Command {
                     .setStyle(ButtonStyle.Secondary)
             )
         );
-        void client.db.recordGameSession(guild.id).catch(() => {});
+        void client.db.stats.recordGameSession(guild.id).catch(() => {});
         const message = await ctx.sendMessage({
             embeds: [
                 client
@@ -81,7 +81,7 @@ export default class Guess extends Command {
             const index = Number(interaction.customId.split('-')[1]);
             const answer = choices[index];
             if (interaction.guildId) {
-                await client.db
+                await client.db.stats
                     .incrementGameScore(
                         interaction.guildId,
                         interaction.user.id,

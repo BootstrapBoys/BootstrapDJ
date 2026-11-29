@@ -1,5 +1,4 @@
 import type { PrismaClient, Setup, Stay } from '../generated/prisma/client.js';
-import { StatsStore } from './stats.js';
 
 /** Short TTL: another bot process may write the same SQLite file. */
 const SETUP_CACHE_TTL_MS = 30_000;
@@ -11,12 +10,10 @@ const SETUP_CACHE_TTL_MS = 30_000;
  * channel, so the last lookup is cached; writes invalidate it and it expires
  * like the guild rows so a write from another bot process becomes visible.
  */
-export class SetupStore extends StatsStore {
+export class SetupStore {
     private readonly setupCache = new Map<string, { at: number; row: Setup | null }>();
 
-    public constructor(prisma: PrismaClient) {
-        super(prisma);
-    }
+    public constructor(private readonly prisma: PrismaClient) {}
 
     public async set_247(guildId: string, textId: string, voiceId: string): Promise<void> {
         await this.prisma.stay.upsert({

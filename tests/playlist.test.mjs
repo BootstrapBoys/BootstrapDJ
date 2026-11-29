@@ -46,15 +46,15 @@ after(async () => {
 });
 
 test('addSong stores one row per track and rejects the same track twice', async () => {
-    await db.createPlaylist(user, 'ParkerJack');
+    await db.playlists.create(user, 'ParkerJack');
 
     // Same song re-searched: LavaSrc hands back a different `encoded`.
-    const first = await db.addSong(
+    const first = await db.playlists.addSong(
         user,
         'ParkerJack',
         track('Hurt', 'https://deezer.com/track/1', 'TOKEN-A')
     );
-    const duplicate = await db.addSong(
+    const duplicate = await db.playlists.addSong(
         user,
         'ParkerJack',
         track('Hurt', 'https://deezer.com/track/1', 'TOKEN-B')
@@ -62,24 +62,24 @@ test('addSong stores one row per track and rejects the same track twice', async 
 
     assert.equal(first, true);
     assert.equal(duplicate, false);
-    const songs = await db.getSong(user, 'ParkerJack');
+    const songs = await db.playlists.songs(user, 'ParkerJack');
     assert.equal(songs.length, 1);
     assert.equal(songs[0].trackKey, 'https://deezer.com/track/1');
 });
 
 test('a different track is added alongside it', async () => {
-    const added = await db.addSong(
+    const added = await db.playlists.addSong(
         user,
         'ParkerJack',
         track('Other', 'https://deezer.com/track/2')
     );
 
     assert.equal(added, true);
-    assert.equal((await db.getSong(user, 'ParkerJack')).length, 2);
+    assert.equal((await db.playlists.songs(user, 'ParkerJack')).length, 2);
 });
 
 test('getPlaylists reports song counts for the autocomplete', async () => {
-    const playlists = await db.getPlaylists(user);
+    const playlists = await db.playlists.list(user);
 
     assert.equal(playlists.length, 1);
     assert.equal(playlists[0].name, 'ParkerJack');
@@ -87,29 +87,29 @@ test('getPlaylists reports song counts for the autocomplete', async () => {
 });
 
 test('deletePlaylist removes the playlist and its songs', async () => {
-    const deleted = await db.deletePlaylist(user, 'ParkerJack');
+    const deleted = await db.playlists.remove(user, 'ParkerJack');
 
     assert.equal(deleted, true);
-    assert.equal(await db.getPLaylist(user, 'ParkerJack'), null);
-    assert.equal((await db.getSong(user, 'ParkerJack')).length, 0);
+    assert.equal(await db.playlists.get(user, 'ParkerJack'), null);
+    assert.equal((await db.playlists.songs(user, 'ParkerJack')).length, 0);
 });
 
 test('deleting a playlist that does not exist returns false', async () => {
-    assert.equal(await db.deletePlaylist(user, 'ParkerJack'), false);
+    assert.equal(await db.playlists.remove(user, 'ParkerJack'), false);
 });
 
 test('playlist names keep their internal spaces', async () => {
-    await db.createPlaylist(user, 'My Mix');
-    await db.addSong(user, 'My Mix', track('Song', 'https://deezer.com/track/3'));
+    await db.playlists.create(user, 'My Mix');
+    await db.playlists.addSong(user, 'My Mix', track('Song', 'https://deezer.com/track/3'));
 
-    const found = await db.getPLaylist(user, 'My Mix');
+    const found = await db.playlists.get(user, 'My Mix');
 
     assert.equal(found?.name, 'My Mix');
 });
 
 test('startup backfill keys legacy playlist rows', async () => {
-    await db.createPlaylist(user, 'Legacy Backfill');
-    const playlist = await db.getPLaylist(user, 'Legacy Backfill');
+    await db.playlists.create(user, 'Legacy Backfill');
+    const playlist = await db.playlists.get(user, 'Legacy Backfill');
     assert.ok(playlist);
     await prisma.song.create({
         data: {
@@ -123,8 +123,8 @@ test('startup backfill keys legacy playlist rows', async () => {
 });
 
 test('addSong upgrades a null-key legacy duplicate instead of inserting', async () => {
-    await db.createPlaylist(user, 'Legacy Duplicate');
-    const playlist = await db.getPLaylist(user, 'Legacy Duplicate');
+    await db.playlists.create(user, 'Legacy Duplicate');
+    const playlist = await db.playlists.get(user, 'Legacy Duplicate');
     assert.ok(playlist);
     await prisma.song.create({
         data: {
@@ -132,7 +132,7 @@ test('addSong upgrades a null-key legacy duplicate instead of inserting', async 
             playlistId: playlist.id,
         },
     });
-    const added = await db.addSong(
+    const added = await db.playlists.addSong(
         user,
         'Legacy Duplicate',
         track('Legacy', 'https://deezer.com/track/21', 'LEGACY-B')
@@ -144,38 +144,52 @@ test('addSong upgrades a null-key legacy duplicate instead of inserting', async 
 });
 
 test('removeSong finds the stored row by canonical track key', async () => {
-    await db.createPlaylist(user, 'Canonical');
-    await db.addSong(user, 'Canonical', track('Keep', 'https://deezer.com/track/10', 'KEEP'));
-    await db.addSong(user, 'Canonical', track('Drop', 'https://deezer.com/track/11', 'DROP'));
+    await db.playlists.create(user, 'Canonical');
+    await db.playlists.addSong(
+        user,
+        'Canonical',
+        track('Keep', 'https://deezer.com/track/10', 'KEEP')
+    );
+    await db.playlists.addSong(
+        user,
+        'Canonical',
+        track('Drop', 'https://deezer.com/track/11', 'DROP')
+    );
 
-    assert.equal(await db.removeSong(user, 'Canonical', 'https://deezer.com/track/11'), true);
-    assert.equal((await db.getSong(user, 'Canonical')).length, 1);
-    assert.equal(await db.removeSong(user, 'Canonical', 'https://deezer.com/track/11'), false);
+    assert.equal(
+        await db.playlists.removeSong(user, 'Canonical', 'https://deezer.com/track/11'),
+        true
+    );
+    assert.equal((await db.playlists.songs(user, 'Canonical')).length, 1);
+    assert.equal(
+        await db.playlists.removeSong(user, 'Canonical', 'https://deezer.com/track/11'),
+        false
+    );
 });
 
 test('removeSong matches a null-key row on the encoded key readers display', async () => {
-    await db.createPlaylist(user, 'Encoded Only');
+    await db.playlists.create(user, 'Encoded Only');
     // No uri and no identifier+sourceName: the store cannot persist a stable
     // key, so readers (dashboard, /removesong) key the row by `encoded`.
-    const added = await db.addSong(user, 'Encoded Only', {
+    const added = await db.playlists.addSong(user, 'Encoded Only', {
         encoded: 'ENCODED-TOKEN',
         info: { title: 'Odd', author: 'A', length: 1000 },
     });
     assert.equal(added, true);
-    const [row] = await db.getSong(user, 'Encoded Only');
+    const [row] = await db.playlists.songs(user, 'Encoded Only');
     assert.equal(row.trackKey, null);
 
-    assert.equal(await db.removeSong(user, 'Encoded Only', 'ENCODED-TOKEN'), true);
-    assert.equal((await db.getSong(user, 'Encoded Only')).length, 0);
+    assert.equal(await db.playlists.removeSong(user, 'Encoded Only', 'ENCODED-TOKEN'), true);
+    assert.equal((await db.playlists.songs(user, 'Encoded Only')).length, 0);
 });
 
 test('playlist rows keep insertion order and remove by visible index', async () => {
-    await db.createPlaylist(user, 'Ordered');
-    await db.addSong(user, 'Ordered', track('First', 'https://deezer.com/track/31'));
-    await db.addSong(user, 'Ordered', track('Second', 'https://deezer.com/track/32'));
-    await db.addSong(user, 'Ordered', track('Third', 'https://deezer.com/track/33'));
+    await db.playlists.create(user, 'Ordered');
+    await db.playlists.addSong(user, 'Ordered', track('First', 'https://deezer.com/track/31'));
+    await db.playlists.addSong(user, 'Ordered', track('Second', 'https://deezer.com/track/32'));
+    await db.playlists.addSong(user, 'Ordered', track('Third', 'https://deezer.com/track/33'));
 
-    const songs = await db.getSong(user, 'Ordered');
+    const songs = await db.playlists.songs(user, 'Ordered');
     assert.deepEqual(
         songs.map(row => row.position),
         [0, 1, 2]
@@ -189,8 +203,8 @@ test('playlist rows keep insertion order and remove by visible index', async () 
         ]
     );
 
-    assert.equal(await db.removeSongAt(user, 'Ordered', 2), true);
-    const remaining = await db.getSong(user, 'Ordered');
+    assert.equal(await db.playlists.removeAt(user, 'Ordered', 2), true);
+    const remaining = await db.playlists.songs(user, 'Ordered');
     assert.deepEqual(
         remaining.map(row => row.trackKey),
         ['https://deezer.com/track/31', 'https://deezer.com/track/33']
@@ -198,8 +212,8 @@ test('playlist rows keep insertion order and remove by visible index', async () 
 });
 
 test('startup backfill gives legacy rows stable positions and is idempotent', async () => {
-    await db.createPlaylist(user, 'Position Backfill');
-    const playlist = await db.getPLaylist(user, 'Position Backfill');
+    await db.playlists.create(user, 'Position Backfill');
+    const playlist = await db.playlists.get(user, 'Position Backfill');
     assert.ok(playlist);
 
     for (const id of ['song-z', 'song-a', 'song-m']) {
@@ -214,7 +228,7 @@ test('startup backfill gives legacy rows stable positions and is idempotent', as
     }
 
     await initializePrisma(prisma);
-    const first = await db.getSong(user, 'Position Backfill');
+    const first = await db.playlists.songs(user, 'Position Backfill');
     assert.deepEqual(
         first.map(row => row.id),
         ['song-a', 'song-m', 'song-z']
@@ -225,7 +239,7 @@ test('startup backfill gives legacy rows stable positions and is idempotent', as
     );
 
     await initializePrisma(prisma);
-    const second = await db.getSong(user, 'Position Backfill');
+    const second = await db.playlists.songs(user, 'Position Backfill');
     assert.deepEqual(
         second.map(row => row.id),
         ['song-a', 'song-m', 'song-z']

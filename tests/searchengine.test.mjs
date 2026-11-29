@@ -5,7 +5,11 @@ import { resolveSearchEngine } from '../dist/lib/SearchEngine.js';
 
 const client = {
     config: { searchEngine: 'dzsearch', prefixSearchEngine: 'ytsearch' },
-    db: { getGuildSettings: async () => ({ searchtype: 'ytmsearch' }) },
+    db: {
+        guilds: {
+            settings: async () => ({ searchtype: 'ytmsearch' }),
+        },
+    },
 };
 
 test('prefix searches use the prefix engine without a settings lookup', async () => {
@@ -13,9 +17,11 @@ test('prefix searches use the prefix engine without a settings lookup', async ()
     const probe = {
         ...client,
         db: {
-            getGuildSettings: async () => {
-                calls += 1;
-                return {};
+            guilds: {
+                settings: async () => {
+                    calls += 1;
+                    return {};
+                },
             },
         },
     };
@@ -32,7 +38,7 @@ test('slash searches use guild searchtype then the default engine', async () => 
     assert.equal(configured, 'ytmsearch');
 
     const fallback = await resolveSearchEngine(
-        { ...client, db: { getGuildSettings: async () => ({}) } },
+        { ...client, db: { guilds: { settings: async () => ({}) } } },
         { isInteraction: true, guild: { id: 'g' } }
     );
     assert.equal(fallback, 'dzsearch');

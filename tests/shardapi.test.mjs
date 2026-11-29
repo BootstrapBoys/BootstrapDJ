@@ -35,8 +35,12 @@ function client(guilds, roles = []) {
     return {
         guilds: { cache: new Map(guilds.map(entry => [entry.id, entry])) },
         db: {
-            getRoles: async () => roles,
-            getGuildSettings: async () => ({}),
+            permissions: {
+                getRoles: async () => roles,
+            },
+            guilds: {
+                settings: async () => ({}),
+            },
         },
         queue: new Map(),
     };

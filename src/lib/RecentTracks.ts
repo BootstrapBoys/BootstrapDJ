@@ -20,7 +20,7 @@ export async function readRecentPlayback(
     limit: number,
     requester: User
 ): Promise<Song[]> {
-    const stored = await client.db.getRecentTracks(guildId, limit).catch(() => []);
+    const stored = await client.db.sessions.recent(guildId, limit).catch(() => []);
     if (!stored.length) return (player?.history ?? []).slice(-limit).reverse();
 
     const tracks: Song[] = [];

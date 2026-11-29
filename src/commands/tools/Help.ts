@@ -127,7 +127,7 @@ export default class Help extends Command {
         const guild = ctx.guild;
         if (!guild || !client.user) return;
 
-        const record = await client.db.get(guild.id);
+        const record = await client.db.guilds.get(guild.id);
         const prefix = record?.prefix ?? client.config.prefix;
         const query = args[0]?.toLowerCase();
 

@@ -91,14 +91,22 @@ function makeClient({ player, search, settings = {}, optOuts = [], djMode = fals
         logger: { info: () => {}, warn: () => {}, error: () => {}, debug: () => {} },
         config: { maxQueueSize: 100, maxPlaylistSize: 100 },
         db: {
-            getDj: async () => {
-                calls.dj += 1;
-                return { mode: djMode };
+            permissions: {
+                getDj: async () => {
+                    calls.dj += 1;
+                    return { mode: djMode };
+                },
+                getRoles: async () => [],
             },
-            getRoles: async () => [],
-            listVoiceOptOuts: async () => optOuts.map(userId => ({ userId })),
-            getGuildSettings: async () => settings,
-            getSetup: async () => ({ textId: TEXT_ID }),
+            voice: {
+                optOuts: async () => optOuts.map(userId => ({ userId })),
+            },
+            guilds: {
+                settings: async () => settings,
+            },
+            setup: {
+                getSetup: async () => ({ textId: TEXT_ID }),
+            },
         },
         queue: {
             get: () => player,

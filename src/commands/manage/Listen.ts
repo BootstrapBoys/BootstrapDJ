@@ -133,7 +133,7 @@ export default class Listen extends Command {
         const voice = ctx.voiceChannel;
         if (!voice) return await this.reply(client, ctx, this.copy(ctx, 'joinVoice'), true);
 
-        const setup = await client.db.getSetup(guild.id);
+        const setup = await client.db.setup.getSetup(guild.id);
         const textId =
             setup?.textId ?? (ctx.channel instanceof TextChannel ? ctx.channel.id : null);
         if (!textId) {
@@ -156,14 +156,14 @@ export default class Listen extends Command {
             );
         }
 
-        await client.db.setVoiceListen(guild.id, {
+        await client.db.voice.set(guild.id, {
             enabled: true,
             voiceChannelId: voice.id,
             textChannelId: textId,
             updatedBy: userId,
         });
         await updateSetup(client, guild).catch(() => {});
-        const optedOut = await client.db.listVoiceOptOuts(guild.id);
+        const optedOut = await client.db.voice.optOuts(guild.id);
         await this.pushOptOuts(optedOut.map(entry => entry.userId));
         return await this.reply(client, ctx, this.copy(ctx, 'enabled', { channel: voice.name }));
     }
@@ -188,7 +188,7 @@ export default class Listen extends Command {
                 true
             );
         }
-        await client.db.setVoiceListen(guild.id, { enabled: false, updatedBy: userId });
+        await client.db.voice.set(guild.id, { enabled: false, updatedBy: userId });
         await this.pushOptOuts([]);
         await updateSetup(client, guild).catch(() => {});
         return await this.reply(client, ctx, this.copy(ctx, 'disabled'));
@@ -210,10 +210,10 @@ export default class Listen extends Command {
         }
 
         const listener = await this.call('/status');
-        const state = await client.db.getVoiceListen(guild.id);
+        const state = await client.db.voice.get(guild.id);
 
         if (action === 'status') {
-            const optOuts = await client.db.listVoiceOptOuts(guild.id);
+            const optOuts = await client.db.voice.optOuts(guild.id);
             const lines = [
                 this.copy(ctx, 'statusListening', {
                     state: this.copy(ctx, state?.enabled ? 'on' : 'off'),
@@ -238,9 +238,9 @@ export default class Listen extends Command {
         }
 
         if (action === 'optout' || action === 'optin') {
-            if (action === 'optout') await client.db.addVoiceOptOut(guild.id, author.id);
-            else await client.db.removeVoiceOptOut(guild.id, author.id);
-            const optedOut = await client.db.listVoiceOptOuts(guild.id);
+            if (action === 'optout') await client.db.voice.addOptOut(guild.id, author.id);
+            else await client.db.voice.removeOptOut(guild.id, author.id);
+            const optedOut = await client.db.voice.optOuts(guild.id);
             await this.pushOptOuts(optedOut.map(entry => entry.userId));
             return await this.reply(
                 client,

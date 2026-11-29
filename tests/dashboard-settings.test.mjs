@@ -15,12 +15,14 @@ function makeClient({ current = null } = {}) {
         client: {
             config: { autoplaySeeds: ['alpha', 'beta'], autoplayChart: false },
             db: {
-                getAutoplaySetting: async () => {
-                    calls.autoplayReads += 1;
-                    return current;
-                },
-                applySettings: async (guildId, entries, autoplay) => {
-                    calls.applied.push({ guildId, entries, autoplay });
+                guilds: {
+                    autoplay: async () => {
+                        calls.autoplayReads += 1;
+                        return current;
+                    },
+                    applySettings: async (guildId, entries, autoplay) => {
+                        calls.applied.push({ guildId, entries, autoplay });
+                    },
                 },
             },
         },

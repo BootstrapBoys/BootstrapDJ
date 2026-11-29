@@ -339,7 +339,7 @@ test('cold start falls back to curated seeds when the chart yields nothing', asy
 test('a guild autoplay setting overrides the environment source and seeds', async () => {
     const dispatcher = makeDispatcher();
     dispatcher.client.config.autoplayChart = true;
-    dispatcher.client.db.getAutoplaySetting = async () => ({
+    dispatcher.client.db.guilds.autoplay = async () => ({
         guildId: 'test-guild',
         source: 'curated',
         seeds: 'One, Two',

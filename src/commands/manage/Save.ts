@@ -66,7 +66,7 @@ export default class Save extends Command {
 
         let added = 0;
         for (const track of [player.current, ...player.queue]) {
-            if (await client.db.addSong(author.id, name, track)) added += 1;
+            if (await client.db.playlists.addSong(author.id, name, track)) added += 1;
         }
         return await ctx.sendMessage({
             embeds: [

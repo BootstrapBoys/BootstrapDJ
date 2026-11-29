@@ -14,7 +14,7 @@ export default class TrackEnd extends Event {
 
     private record(dispatcher: Dispatcher, track: Song): void {
         if (!track) return;
-        void this.client.db
+        void this.client.db.stats
             .recordTrackPlay(
                 dispatcher.guildId,
                 track.info.uri ?? track.encoded,
@@ -40,7 +40,7 @@ export default class TrackEnd extends Event {
         if (!dispatcher.pauseWhenEmpty) return false;
 
         const guild = this.client.guilds.cache.get(dispatcher.guildId);
-        const stay = guild ? await this.client.db.get_247(guild.id).catch(() => null) : null;
+        const stay = guild ? await this.client.db.setup.get_247(guild.id).catch(() => null) : null;
         const channel =
             guild && dispatcher.voiceId ? guild.channels.cache.get(dispatcher.voiceId) : null;
         const listeners =

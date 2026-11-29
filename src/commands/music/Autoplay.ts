@@ -75,7 +75,7 @@ export default defineMusicCommand({
                 );
             }
             await player.setAutoplay(true);
-            await client.db.setAutoplaySetting(guild.id, { source: 'curated', seeds: label });
+            await client.db.guilds.setAutoplay(guild.id, { source: 'curated', seeds: label });
             return await replyOk(
                 client,
                 ctx,

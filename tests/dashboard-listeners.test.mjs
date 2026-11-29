@@ -14,7 +14,11 @@ function fakeClient() {
         queue: new Map(),
         guilds: { cache: new Map() },
         logger: { info: () => {}, warn: () => {}, error: () => {} },
-        db: { getGuildSettings: async () => ({ timeoutlisteners: '5' }) },
+        db: {
+            guilds: {
+                settings: async () => ({ timeoutlisteners: '5' }),
+            },
+        },
     };
 }
 

@@ -77,7 +77,7 @@ export default class InteractionCreate extends Event {
     private async playlists(userId: string): Promise<PlaylistChoice[]> {
         const cached = this.playlistCache.get(userId);
         if (cached) return cached;
-        const rows = await this.client.db.getPlaylists(userId);
+        const rows = await this.client.db.playlists.list(userId);
         const data = rows.map(row => ({ name: row.name, songs: row._count.songs }));
         this.playlistCache.set(userId, data);
         return data;
@@ -120,8 +120,8 @@ export default class InteractionCreate extends Event {
         const channel = interaction.channel;
         if (!me || !member || !channel) return;
 
-        await this.client.db.get(interaction.guildId);
-        const settings = await this.client.db.getGuildSettings(interaction.guildId);
+        await this.client.db.guilds.get(interaction.guildId);
+        const settings = await this.client.db.guilds.settings(interaction.guildId);
         const ephemeral = shouldReplyEphemeral(command.ephemeral, settings);
         const rawArgs = [...interaction.options.data];
         const gate = await evaluateCommand({
@@ -173,7 +173,7 @@ export default class InteractionCreate extends Event {
             }
         }
 
-        void this.client.db.recordCommand(interaction.guildId, command.name).catch(() => {});
+        void this.client.db.stats.recordCommand(interaction.guildId, command.name).catch(() => {});
         try {
             await refreshStalePlayer(
                 this.client,

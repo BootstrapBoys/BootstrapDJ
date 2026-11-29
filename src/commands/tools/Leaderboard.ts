@@ -29,7 +29,7 @@ export default class Leaderboard extends Command {
         const guild = ctx.guild;
         if (!guild) return;
         const player = client.queue.get(guild.id);
-        const gameScores = await client.db.getGameLeaderboard(guild.id);
+        const gameScores = await client.db.stats.getGameLeaderboard(guild.id);
         const gameLines = gameScores.map((score, index) =>
             tr(
                 ctx,

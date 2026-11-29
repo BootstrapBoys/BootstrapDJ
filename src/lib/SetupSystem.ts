@@ -47,8 +47,8 @@ function copy(
 
 /** Resolve the guild language once for a setup render or request. */
 async function guildLanguage(client: BootstrapClient, guildId: string): Promise<string> {
-    const settings = await client.db
-        .getGuildSettings(guildId)
+    const settings = await client.db.guilds
+        .settings(guildId)
         .catch(() => ({}) as Record<string, string>);
     return settings.language ?? client.config.defaultLanguage;
 }
@@ -62,7 +62,7 @@ interface MockPayload {
 
 /** The listener app owns this state; the database stays the single source. */
 async function listeningActive(client: BootstrapClient, guildId: string): Promise<boolean> {
-    const state = await client.db.getVoiceListen(guildId);
+    const state = await client.db.voice.get(guildId);
     return state?.enabled === true;
 }
 
@@ -240,7 +240,7 @@ async function setupStart(
     message: Message<true>,
     language?: string
 ): Promise<void> {
-    const data = await client.db.getSetup(message.guild.id);
+    const data = await client.db.setup.getSetup(message.guild.id);
     if (!data) return;
     const channel = message.channel;
     if (!(channel instanceof BaseGuildTextChannel)) return;
@@ -372,11 +372,11 @@ async function trackStart(
     client.logger.warn(
         `[setup] mock message ${msgId} was not fetchable in ${channel.id}; posted a new one ${message.id}`
     );
-    await client.db.setSetup(channel.guild.id, channel.id, message.id);
+    await client.db.setup.setSetup(channel.guild.id, channel.id, message.id);
 }
 
 async function updateSetup(client: BootstrapClient, guild: Guild): Promise<void> {
-    const setup = await client.db.getSetup(guild.id);
+    const setup = await client.db.setup.getSetup(guild.id);
     if (!setup?.textId) return;
     const channel = guild.channels.cache.get(setup.textId);
     if (!(channel instanceof BaseGuildTextChannel)) return;
@@ -448,7 +448,7 @@ export async function resetSetupChannel(
         const message = await channel.send(
             mockRender(client, idleEmbed(client, language), listening, false)
         );
-        await client.db.setSetup(guild.id, channel.id, message.id);
+        await client.db.setup.setSetup(guild.id, channel.id, message.id);
     } catch (error) {
         client.logger.error(`[setup] could not post a fresh mock in ${channel.id}: ${error}`);
     }
@@ -492,7 +492,7 @@ export function startSetupJanitor(client: BootstrapClient, guildId: string): voi
 
     const timer = setInterval(async () => {
         try {
-            const setup = await client.db.getSetup(guildId);
+            const setup = await client.db.setup.getSetup(guildId);
             if (!setup) {
                 stopSetupJanitor(guildId);
                 return;
@@ -505,7 +505,7 @@ export function startSetupJanitor(client: BootstrapClient, guildId: string): voi
             const player = client.queue.get(guildId);
             // The guild setting owns message lifetime; `0` means never
             // auto-delete, so it must not fall back to the global default.
-            const settings = await client.db.getGuildSettings(guildId).catch(() => ({}));
+            const settings = await client.db.guilds.settings(guildId).catch(() => ({}));
             const configured = deleteAfterSeconds(settings) ?? client.config.deleteAfter ?? 0;
             const graceMs = Math.max(5000, configured * 1000);
             const stale = messages.filter(

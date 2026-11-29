@@ -99,15 +99,19 @@ function makeRestoreHarness({
         },
         db: {
             deleteSession: async guildId => calls.deleted.push(guildId),
-            getSetup: async () => null,
-            get_247: async () => stay,
-            getSessions: async () => [session],
-            getRecentTracks: async () => recent,
-            claimSessionLease: async (_guildId, _botId, _botName, ttl) => {
-                calls.claimTtls.push(ttl);
-                return true;
+            setup: {
+                getSetup: async () => null,
+                get_247: async () => stay,
             },
-            releaseSessionLease: async guildId => calls.released.push(guildId),
+            sessions: {
+                all: async () => [session],
+                recent: async () => recent,
+                claim: async (_guildId, _botId, _botName, ttl) => {
+                    calls.claimTtls.push(ttl);
+                    return true;
+                },
+                release: async guildId => calls.released.push(guildId),
+            },
         },
     };
     return { client, guild, voice, textChannel, dispatcher, calls };

@@ -81,7 +81,7 @@ export class Queue extends Map<string, Dispatcher> {
     private claimLease(guildId: string): Promise<unknown> {
         const botId = this.client.user?.id ?? '';
         const botName = this.client.config.botName || this.client.user?.username || '';
-        return this.client.db.claimSessionLease(
+        return this.client.db.sessions.claim(
             guildId,
             botId,
             botName,
@@ -90,8 +90,8 @@ export class Queue extends Map<string, Dispatcher> {
     }
 
     private async applyDefaults(dispatcher: Dispatcher): Promise<void> {
-        const defaults: Record<string, string> = await this.client.db
-            .getGuildSettings(dispatcher.guildId)
+        const defaults: Record<string, string> = await this.client.db.guilds
+            .settings(dispatcher.guildId)
             .catch(() => ({}));
 
         const volume = Number(defaults.defaultvolume);

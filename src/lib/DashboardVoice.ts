@@ -6,7 +6,7 @@ export async function resolveDashboardVoiceChannelId(
     guildId: string
 ): Promise<string> {
     try {
-        const settings = await client.db.getGuildSettings(guildId);
+        const settings = await client.db.guilds.settings(guildId);
         const configured = (settings.dashboardvoicechannel ?? '').trim();
         if (configured) return configured;
     } catch {

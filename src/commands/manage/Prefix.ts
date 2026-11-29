@@ -84,7 +84,7 @@ export default class Prefix extends Command {
             ? (interaction.options.getString('prefix') ?? '')
             : (args[1] ?? '');
 
-        const record = await client.db.get(guildId);
+        const record = await client.db.guilds.get(guildId);
         const current = record?.prefix ?? client.config.prefix;
 
         if (sub === 'set') {
@@ -101,7 +101,7 @@ export default class Prefix extends Command {
             if (pieces.length === 0 || pieces.some(piece => piece.length > MAX_PIECE)) {
                 return await this.reply(client, ctx, this.copy(ctx, 'invalid'), true);
             }
-            await client.db.setPrefix(guildId, value);
+            await client.db.guilds.setPrefix(guildId, value);
             return await this.reply(client, ctx, this.copy(ctx, 'now', { prefix: value }));
         }
 
@@ -112,7 +112,7 @@ export default class Prefix extends Command {
                     ctx,
                     this.copy(ctx, 'current', { prefix: client.config.prefix })
                 );
-            await client.db.setPrefix(guildId, client.config.prefix);
+            await client.db.guilds.setPrefix(guildId, client.config.prefix);
             return await this.reply(
                 client,
                 ctx,

@@ -45,7 +45,7 @@ export default defineMusicCommand({
 
         await player.player.setGlobalVolume(volume);
         if (ctx.guild) {
-            await client.db.setGuildSetting(ctx.guild.id, 'defaultvolume', String(volume));
+            await client.db.guilds.setSetting(ctx.guild.id, 'defaultvolume', String(volume));
         }
         return await replyOk(client, ctx, tr(ctx, 'commands:core.volumeSet', { volume }));
     },

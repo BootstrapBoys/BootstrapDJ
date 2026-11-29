@@ -111,10 +111,10 @@ export async function guildAccessFor(
 
     const owner = guild.ownerId === userId;
     const admin = owner || mayManageGuild(member);
-    const djRoles = await client.db.getRoles(guildId).catch(() => []);
+    const djRoles = await client.db.permissions.getRoles(guildId).catch(() => []);
     const controls = admin || djRoles.some(role => member.roles.cache.has(role.roleId));
-    const settings: Record<string, string> = await client.db
-        .getGuildSettings(guildId)
+    const settings: Record<string, string> = await client.db.guilds
+        .settings(guildId)
         .catch(() => ({}));
     const audioTapAllowAll = settings.audiotapallowall !== 'false';
     const audioTapRoles = String(settings.audiotaproles ?? '')

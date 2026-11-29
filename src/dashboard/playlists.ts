@@ -21,7 +21,7 @@ import type {
 export const NAME_LIMIT = 50;
 const IMPORT_LIMIT = 20;
 
-type StoredRow = Awaited<ReturnType<BootstrapClient['db']['getSong']>>[number];
+type StoredRow = Awaited<ReturnType<BootstrapClient['db']['playlists']['songs']>>[number];
 
 function normalizeName(value: string): string {
     return value.trim();
@@ -72,7 +72,7 @@ export async function listPlaylists(
     client: BootstrapClient,
     userId: string
 ): Promise<PlaylistSummary[]> {
-    const rows = await client.db.getPlaylists(userId);
+    const rows = await client.db.playlists.list(userId);
     return rows.map(row => ({ name: row.name, trackCount: row._count.songs }));
 }
 
@@ -81,7 +81,7 @@ export async function getPlaylistTracks(
     userId: string,
     name: string
 ): Promise<PlaylistTrack[]> {
-    const rows = await client.db.getSong(userId, name);
+    const rows = await client.db.playlists.songs(userId, name);
     return rows.map(trackView);
 }
 
@@ -93,11 +93,11 @@ export async function createPlaylist(
     const name = normalizeName(rawName);
     const invalid = nameError(name);
     if (invalid) return invalid;
-    if (await client.db.getPLaylist(userId, name)) {
+    if (await client.db.playlists.get(userId, name)) {
         return { ok: false, status: 409, error: 'A playlist with that name already exists.' };
     }
     try {
-        await client.db.createPlaylist(userId, name);
+        await client.db.playlists.create(userId, name);
         return { ok: true };
     } catch (error) {
         if ((error as { code?: string }).code === 'P2002') {
@@ -117,14 +117,14 @@ export async function renamePlaylist(
     const newName = normalizeName(rawNewName);
     const invalid = nameError(name) ?? nameError(newName);
     if (invalid) return invalid;
-    if (!(await client.db.getPLaylist(userId, name))) {
+    if (!(await client.db.playlists.get(userId, name))) {
         return { ok: false, status: 404, error: 'That playlist does not exist.' };
     }
     if (name === newName) return { ok: true };
-    if (await client.db.getPLaylist(userId, newName)) {
+    if (await client.db.playlists.get(userId, newName)) {
         return { ok: false, status: 409, error: 'A playlist with that name already exists.' };
     }
-    const renamed = await client.db.renamePlaylist(userId, name, newName);
+    const renamed = await client.db.playlists.rename(userId, name, newName);
     return renamed
         ? { ok: true }
         : { ok: false, status: 404, error: 'That playlist does not exist.' };
@@ -137,7 +137,7 @@ export async function deletePlaylist(
 ): Promise<PlaylistMutationResult> {
     const name = normalizeName(rawName);
     if (!name) return { ok: false, status: 400, error: 'Playlist name is required.' };
-    const removed = await client.db.deletePlaylist(userId, name);
+    const removed = await client.db.playlists.remove(userId, name);
     return removed
         ? { ok: true }
         : { ok: false, status: 404, error: 'That playlist does not exist.' };
@@ -155,7 +155,7 @@ export async function addPlaylistTracks(
     const invalid = nameError(name);
     if (invalid) return invalid;
     if (!query) return { ok: false, status: 400, error: 'A track or search query is required.' };
-    if (!(await client.db.getPLaylist(userId, name))) {
+    if (!(await client.db.playlists.get(userId, name))) {
         return { ok: false, status: 404, error: 'That playlist does not exist.' };
     }
 
@@ -176,7 +176,7 @@ export async function addPlaylistTracks(
 
     let added = 0;
     for (const track of tracks) {
-        if (await client.db.addSong(userId, name, track)) added += 1;
+        if (await client.db.playlists.addSong(userId, name, track)) added += 1;
     }
     return { ok: true, added, skipped: tracks.length - added };
 }
@@ -190,7 +190,7 @@ export async function removePlaylistTrack(
     const name = normalizeName(rawName);
     if (!name) return { ok: false, status: 400, error: 'Playlist name is required.' };
     if (!key) return { ok: false, status: 400, error: 'Track key is required.' };
-    const removed = await client.db.removeSong(userId, name, key);
+    const removed = await client.db.playlists.removeSong(userId, name, key);
     return removed
         ? { ok: true }
         : { ok: false, status: 404, error: 'That track is not in the playlist.' };
@@ -207,7 +207,7 @@ export async function removePlaylistTrackAt(
     if (!Number.isInteger(index) || index < 1) {
         return { ok: false, status: 400, error: 'Track position must be a positive number.' };
     }
-    const removed = await client.db.removeSongAt(userId, name, index);
+    const removed = await client.db.playlists.removeAt(userId, name, index);
     return removed ? { ok: true } : { ok: false, status: 404, error: 'No track at that position.' };
 }
 
@@ -218,10 +218,10 @@ export async function clearPlaylist(
 ): Promise<PlaylistMutationResult> {
     const name = normalizeName(rawName);
     if (!name) return { ok: false, status: 400, error: 'Playlist name is required.' };
-    if (!(await client.db.getPLaylist(userId, name))) {
+    if (!(await client.db.playlists.get(userId, name))) {
         return { ok: false, status: 404, error: 'That playlist does not exist.' };
     }
-    await client.db.clearPlaylist(userId, name);
+    await client.db.playlists.clear(userId, name);
     return { ok: true };
 }
 
@@ -242,7 +242,7 @@ export async function loadPlaylist(
             error: blacklistText(client.config.defaultLanguage, blacklisted),
         };
     }
-    const rows = await client.db.getSong(userId, name);
+    const rows = await client.db.playlists.songs(userId, name);
     if (!rows.length) {
         return { ok: false, status: 404, error: 'That playlist is empty or does not exist.' };
     }

@@ -38,8 +38,12 @@ function harness(titles) {
         config: { maxQueueSize: 0 },
         queue: new Map([['g1', player]]),
         db: {
-            getSong: async () => rows,
-            getGuildSettings: async () => ({}),
+            playlists: {
+                songs: async () => rows,
+            },
+            guilds: {
+                settings: async () => ({}),
+            },
         },
         users: { fetch: async () => ({ id: 'user' }) },
     };

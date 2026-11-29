@@ -56,7 +56,7 @@ export default class Create extends Command {
         if (name.length > NAME_LIMIT) {
             return await this.fail(client, ctx, this.copy(ctx, 'tooLong'));
         }
-        if (await client.db.getPLaylist(author.id, name)) {
+        if (await client.db.playlists.get(author.id, name)) {
             return await ctx.sendMessage({
                 embeds: [
                     {
@@ -67,7 +67,7 @@ export default class Create extends Command {
             });
         }
 
-        await client.db.createPlaylist(author.id, name);
+        await client.db.playlists.create(author.id, name);
         return await ctx.sendMessage({
             embeds: [
                 {

@@ -6,7 +6,7 @@ import { tr } from '../../lib/i18nContext.js';
 const HEX = /^#?[0-9a-f]{6}$/i;
 
 /** The partial profile write a field performs for an accepted value. */
-type ProfileUpdate = Parameters<BootstrapClient['db']['setProfile']>[1];
+type ProfileUpdate = Parameters<BootstrapClient['db']['users']['saveProfile']>[1];
 
 /** Rejection copy plus the guard that produces it. */
 interface FieldCheck {
@@ -183,7 +183,7 @@ export default class Profile extends Command {
                 (ctx.isInteraction && ctx.interaction?.options.getUser('user')) ||
                 ctx.message?.mentions.users.first() ||
                 author;
-            const profile = await client.db.getProfile(target.id);
+            const profile = await client.db.users.profile(target.id);
             if (
                 target.id !== author.id &&
                 (!profile || profile.privacy === 'private' || !profile.visible)
@@ -236,7 +236,7 @@ export default class Profile extends Command {
         }
 
         if (action === 'clear') {
-            await client.db.setProfile(author.id, PROFILE_RESET);
+            await client.db.users.saveProfile(author.id, PROFILE_RESET);
             return await ctx.sendMessage({
                 embeds: [
                     client
@@ -278,7 +278,7 @@ export default class Profile extends Command {
                 ],
             });
         }
-        await client.db.setProfile(author.id, field.write(value));
+        await client.db.users.saveProfile(author.id, field.write(value));
         return await ctx.sendMessage({
             embeds: [
                 client

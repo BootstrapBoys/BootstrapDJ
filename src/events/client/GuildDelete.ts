@@ -15,10 +15,10 @@ export default class GuildDelete extends Event {
         // A re-invite must not inherit the previous install's panel or 24/7
         // row: the channel ids no longer exist and TrackStart would abort at
         // the missing setup channel while NodeConnect rejoins voice unasked.
-        void this.client.db.deleteSetup(guild.id).catch(() => {});
-        void this.client.db.delete_247(guild.id).catch(() => {});
+        void this.client.db.setup.deleteSetup(guild.id).catch(() => {});
+        void this.client.db.setup.delete_247(guild.id).catch(() => {});
         const botId = this.client.user?.id;
-        if (botId) void this.client.db.releaseSessionLease(guild.id, botId).catch(() => {});
+        if (botId) void this.client.db.sessions.release(guild.id, botId).catch(() => {});
         stopSetupJanitor(guild.id);
         return await postGuildNotice(this.client, guild, 'removed');
     }

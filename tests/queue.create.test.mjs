@@ -23,8 +23,12 @@ function makeClient() {
         user: { id: 'bot', username: 'TestBot' },
         logger: { info: () => {}, warn: () => {}, error: () => {}, debug: () => {} },
         db: {
-            getGuildSettings: async () => ({}),
-            claimSessionLease: async () => true,
+            guilds: {
+                settings: async () => ({}),
+            },
+            sessions: {
+                claim: async () => true,
+            },
         },
         shoukaku: {
             players: new Map(),

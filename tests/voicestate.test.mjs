@@ -50,8 +50,12 @@ function makeHarness({ humans = 0, stay = null, timeout = '0.03', dashboardChann
         queue: new Map([['guild', player]]),
         guilds: { cache: new Map([['guild', guild]]) },
         db: {
-            getGuildSettings: async () => ({ timeoutlisteners: timeout }),
-            get_247: async () => stay,
+            guilds: {
+                settings: async () => ({ timeoutlisteners: timeout }),
+            },
+            setup: {
+                get_247: async () => stay,
+            },
         },
     };
     const event = new VoiceStateUpdate(client, 'VoiceStateUpdate.js');

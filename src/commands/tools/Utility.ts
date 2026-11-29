@@ -161,8 +161,8 @@ export default class Utility extends Command {
     private async commandStatus(client: BootstrapClient, ctx: Context): Promise<unknown> {
         const guild = ctx.guild;
         if (!guild) return;
-        const settings = await client.db.getGuildSettings(guild.id);
-        const guildData = await client.db.get(guild.id);
+        const settings = await client.db.guilds.settings(guild.id);
+        const guildData = await client.db.guilds.get(guild.id);
         const disabled = (settings.disabledcommands ?? '')
             .split(',')
             .map(name => name.trim())

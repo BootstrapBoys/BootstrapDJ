@@ -79,8 +79,8 @@ export async function getSongBlacklist(
     client: BootstrapClient,
     guildId: string
 ): Promise<SongBlacklistEntry[]> {
-    const settings: Record<string, string> = await client.db
-        .getGuildSettings(guildId)
+    const settings: Record<string, string> = await client.db.guilds
+        .settings(guildId)
         .catch(() => ({}));
     return parseSongBlacklist(settings?.[SONGBLACKLIST_KEY]);
 }
@@ -112,11 +112,11 @@ export async function addSongBlacklistEntry(
     };
     if (existing) {
         const next = entries.map(item => (item.id === userId ? entry : item));
-        await client.db.setGuildSetting(guildId, SONGBLACKLIST_KEY, serializeSongBlacklist(next));
+        await client.db.guilds.setSetting(guildId, SONGBLACKLIST_KEY, serializeSongBlacklist(next));
         return 'updated';
     }
     if (entries.length >= SONGBLACKLIST_MAX) return 'full';
-    await client.db.setGuildSetting(
+    await client.db.guilds.setSetting(
         guildId,
         SONGBLACKLIST_KEY,
         serializeSongBlacklist([...entries, entry])
@@ -132,7 +132,7 @@ export async function removeSongBlacklistEntry(
     const entries = await getSongBlacklist(client, guildId);
     const next = entries.filter(entry => entry.id !== userId);
     if (next.length === entries.length) return false;
-    await client.db.setGuildSetting(guildId, SONGBLACKLIST_KEY, serializeSongBlacklist(next));
+    await client.db.guilds.setSetting(guildId, SONGBLACKLIST_KEY, serializeSongBlacklist(next));
     return true;
 }
 

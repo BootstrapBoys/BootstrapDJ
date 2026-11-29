@@ -181,8 +181,8 @@ export async function runPlayRequest(
 
     if (await rejectBlacklistedRequester(client, ctx)) return;
 
-    const guildSettings: Record<string, string> = await client.db
-        .getGuildSettings(guild.id)
+    const guildSettings: Record<string, string> = await client.db.guilds
+        .settings(guild.id)
         .catch(() => ({}));
     const dashboardPriority = (guildSettings.dashboardvoicepriority ?? 'true') !== 'false';
 

@@ -59,7 +59,7 @@ export default class SelfPrefix extends Command {
         const action = (args[0] ?? '').toLowerCase();
         switch (action) {
             case 'list': {
-                const current = await client.db.getUserPrefix(guild.id, author.id);
+                const current = await client.db.users.prefix(guild.id, author.id);
                 return await this.reply(
                     client,
                     ctx,
@@ -69,7 +69,7 @@ export default class SelfPrefix extends Command {
                 );
             }
             case 'reset': {
-                const removed = await client.db.resetUserPrefix(guild.id, author.id);
+                const removed = await client.db.users.resetPrefix(guild.id, author.id);
                 return await this.reply(
                     client,
                     ctx,
@@ -87,7 +87,7 @@ export default class SelfPrefix extends Command {
         if (!prefix || prefix.length > MAX_PREFIX) {
             return await this.reply(client, ctx, this.copy(ctx, 'invalid'), true);
         }
-        await client.db.setUserPrefix(guild.id, author.id, prefix);
+        await client.db.users.setPrefix(guild.id, author.id, prefix);
         return await this.reply(client, ctx, this.copy(ctx, 'set', { prefix }));
     }
 }

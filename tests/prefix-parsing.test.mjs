@@ -120,10 +120,12 @@ test('add treats every word after the playlist name as the search query', async 
     const client = {
         ...embedClient(),
         db: {
-            getPLaylist: async () => ({ name: 'mix' }),
-            addSong: async (_author, _name, track) => {
-                added = track.info.title;
-                return true;
+            playlists: {
+                get: async () => ({ name: 'mix' }),
+                addSong: async (_author, _name, track) => {
+                    added = track.info.title;
+                    return true;
+                },
             },
         },
         queue: {
@@ -146,8 +148,10 @@ test('profile set bio keeps the words after the key', async () => {
     const client = {
         ...embedClient(),
         db: {
-            setProfile: async (_authorId, data) => {
-                saved = data;
+            users: {
+                saveProfile: async (_authorId, data) => {
+                    saved = data;
+                },
             },
         },
     };
@@ -165,8 +169,10 @@ test('mappings add keeps a multi-word expansion and parses a trailing scope', as
         commands: new Map([['play', {}]]),
         aliases: new Map(),
         db: {
-            setCommandMapping: async (_guildId, scope, userId, trigger, expansion) => {
-                saved = { scope, userId, trigger, expansion };
+            permissions: {
+                setCommandMapping: async (_guildId, scope, userId, trigger, expansion) => {
+                    saved = { scope, userId, trigger, expansion };
+                },
             },
         },
     };
@@ -193,8 +199,10 @@ test('mappings add refuses a trigger that is already a command or alias', async 
         ]),
         aliases: new Map([['np', 'nowplaying']]),
         db: {
-            setCommandMapping: async () => {
-                saved = true;
+            permissions: {
+                setCommandMapping: async () => {
+                    saved = true;
+                },
             },
         },
     };
@@ -212,10 +220,12 @@ test('playlist remove reads the index directly after the name', async () => {
     const client = {
         ...embedClient(),
         db: {
-            getPLaylist: async () => ({ name: 'mix' }),
-            removeSongAt: async (_authorId, name, index) => {
-                removed = { name, index };
-                return true;
+            playlists: {
+                get: async () => ({ name: 'mix' }),
+                removeAt: async (_authorId, name, index) => {
+                    removed = { name, index };
+                    return true;
+                },
             },
         },
     };
@@ -235,22 +245,24 @@ test('playlist rename renames in place instead of re-creating the playlist', asy
     const client = {
         ...embedClient(),
         db: {
-            getPLaylist: async (_authorId, name) => exists.get(name) ?? null,
-            getSong: async () => [],
-            renamePlaylist: async (_authorId, name, newName) => {
-                calls.renamed = { name, newName };
-                return true;
-            },
-            createPlaylist: async (_authorId, name) => {
-                calls.created = name;
-            },
-            deletePlaylist: async (_authorId, name) => {
-                calls.deleted = name;
-                return true;
-            },
-            addSong: async () => {
-                calls.added += 1;
-                return true;
+            playlists: {
+                get: async (_authorId, name) => exists.get(name) ?? null,
+                songs: async () => [],
+                rename: async (_authorId, name, newName) => {
+                    calls.renamed = { name, newName };
+                    return true;
+                },
+                create: async (_authorId, name) => {
+                    calls.created = name;
+                },
+                remove: async (_authorId, name) => {
+                    calls.deleted = name;
+                    return true;
+                },
+                addSong: async () => {
+                    calls.added += 1;
+                    return true;
+                },
             },
         },
     };
@@ -272,10 +284,12 @@ test('playlist add keeps every word after the name as the search query', async (
     const client = {
         ...embedClient(),
         db: {
-            getPLaylist: async () => ({ name: 'mix' }),
-            addSong: async () => {
-                added += 1;
-                return true;
+            playlists: {
+                get: async () => ({ name: 'mix' }),
+                addSong: async () => {
+                    added += 1;
+                    return true;
+                },
             },
         },
         queue: {
@@ -298,7 +312,11 @@ test('an unknown prefix subcommand is reported instead of silently ignored', asy
     const client = {
         ...embedClient(),
         config: { prefix: '!' },
-        db: { get: async () => ({ prefix: '!' }) },
+        db: {
+            guilds: {
+                get: async () => ({ prefix: '!' }),
+            },
+        },
     };
     const ctx = prefixCtx(['bogus'], {
         sendMessage: async payload => {
@@ -366,14 +384,18 @@ function autoplayClient() {
             autoplayChart: false,
         },
         db: {
-            getAutoplaySetting: async () => null,
-            setAutoplaySetting: async (_guildId, value) => {
-                calls.set.push(value);
+            guilds: {
+                autoplay: async () => null,
+                setAutoplay: async (_guildId, value) => {
+                    calls.set.push(value);
+                },
+                deleteAutoplay: async () => {
+                    calls.deleted += 1;
+                },
             },
-            deleteAutoplaySetting: async () => {
-                calls.deleted += 1;
+            permissions: {
+                getRoles: async () => [],
             },
-            getRoles: async () => [],
         },
     };
     return { client, calls };

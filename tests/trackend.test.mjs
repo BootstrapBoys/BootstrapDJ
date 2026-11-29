@@ -33,11 +33,15 @@ function makeHarness() {
         logger: { warn: () => {}, error: () => {} },
         utils: { updateStatus: () => {} },
         db: {
-            recordTrackPlay: async () => {
-                calls.stats += 1;
+            stats: {
+                recordTrackPlay: async () => {
+                    calls.stats += 1;
+                },
             },
-            getSetup: async () => null,
-            get_247: async () => null,
+            setup: {
+                getSetup: async () => null,
+                get_247: async () => null,
+            },
         },
     };
     const event = new TrackEnd(client, 'events/player/TrackEnd.js');

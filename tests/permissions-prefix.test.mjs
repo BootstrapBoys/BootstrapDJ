@@ -20,13 +20,17 @@ function makeHarness() {
         color: { red: 0xff0000, main: 0x2f3136 },
         commands: new Map([['play', { name: 'play' }]]),
         db: {
-            getPermissionRules: async () => [],
-            getGuildSetting: async () => null,
-            setPermissionRule: async (guildId, command, targetId, kind, allow) => {
-                calls.rules.push({ guildId, command, targetId, kind, allow });
-                return { allow };
+            permissions: {
+                getPermissionRules: async () => [],
+                setPermissionRule: async (guildId, command, targetId, kind, allow) => {
+                    calls.rules.push({ guildId, command, targetId, kind, allow });
+                    return { allow };
+                },
+                clearPermissionRules: async () => 0,
             },
-            clearPermissionRules: async () => 0,
+            guilds: {
+                setting: async () => null,
+            },
         },
     };
     const ctx = {

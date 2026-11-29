@@ -5,10 +5,13 @@ import type { DestroyHost } from './DestroyCoordinator.js';
 import type { PlaybackHost, PlaybackState, RetryHandle } from './PlaybackEngine.js';
 import type { PlaybackTimers } from './PlaybackTimers.js';
 
-/** Guild settings the pause policy needs; structural so any store fits. */
+/**
+ * Guild settings the pause policy needs, read through the stores that own
+ * them; structural so any store fits.
+ */
 interface PauseSettingsStore {
-    get_247(guildId: string): Promise<unknown>;
-    getGuildSettings(guildId: string): Promise<{ timeoutpause?: unknown }>;
+    setup: { get_247(guildId: string): Promise<unknown> };
+    guilds: { settings(guildId: string): Promise<{ timeoutpause?: unknown }> };
 }
 
 /** Timer hooks owned by the destroy coordinator, exposed as a port. */
@@ -134,7 +137,7 @@ export class DispatcherPlaybackState implements PlaybackState {
 export class DispatcherPlaybackHost implements PlaybackHost {
     public constructor(
         private readonly dispatcher: Dispatcher,
-        private readonly settings: PauseSettingsStore,
+        private readonly db: PauseSettingsStore,
         private readonly pauseTimeouts: PauseTimeoutPort
     ) {}
 
@@ -175,9 +178,9 @@ export class DispatcherPlaybackHost implements PlaybackHost {
     }
 
     public async pausePolicy(): Promise<{ stay: boolean; seconds: number }> {
-        const stay = await this.settings.get_247(this.dispatcher.guildId);
+        const stay = await this.db.setup.get_247(this.dispatcher.guildId);
         if (stay) return { stay: true, seconds: 0 };
-        const settings = await this.settings.getGuildSettings(this.dispatcher.guildId);
+        const settings = await this.db.guilds.settings(this.dispatcher.guildId);
         return { stay: false, seconds: Number(settings.timeoutpause ?? 0) };
     }
 

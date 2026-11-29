@@ -75,8 +75,12 @@ function makeHarness({ response, settings = {}, current = null } = {}) {
         utils: { formatTime: ms => `${Math.round(ms / 1000)}s` },
         queue: { search: async () => response, hasNode: true },
         db: {
-            getSetup: async () => ({ messageId: 'mock', textId: 'text' }),
-            getGuildSettings: async () => settings,
+            setup: {
+                getSetup: async () => ({ messageId: 'mock', textId: 'text' }),
+            },
+            guilds: {
+                settings: async () => settings,
+            },
         },
     };
     const message = {

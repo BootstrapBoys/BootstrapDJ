@@ -10,10 +10,10 @@ export async function hasDjAccess(
     guildId: string,
     member: GuildMember
 ): Promise<boolean> {
-    const dj = await client.db.getDj(guildId);
+    const dj = await client.db.permissions.getDj(guildId);
     if (!dj || !dj.mode) return true;
     if (member.permissions.has(PermissionFlagsBits.ManageGuild)) return true;
-    const roles = await client.db.getRoles(guildId);
+    const roles = await client.db.permissions.getRoles(guildId);
     if (!roles.length) return false;
     const ids = new Set(roles.map(role => role.roleId));
     return member.roles.cache.some(role => ids.has(role.id));
@@ -25,6 +25,6 @@ export async function isVoiceOptedOut(
     guildId: string,
     userId: string
 ): Promise<boolean> {
-    const optOuts = await client.db.listVoiceOptOuts(guildId);
+    const optOuts = await client.db.voice.optOuts(guildId);
     return optOuts.some(entry => entry.userId === userId);
 }

@@ -305,8 +305,8 @@ export async function effectiveSettings(
     client: BootstrapClient,
     guildId: string
 ): Promise<Record<string, string>> {
-    const stored = await client.db.getGuildSettings(guildId);
-    const autoplay = await client.db.getAutoplaySetting(guildId).catch(() => null);
+    const stored = await client.db.guilds.settings(guildId);
+    const autoplay = await client.db.guilds.autoplay(guildId).catch(() => null);
     const merged: Record<string, string> = { ...DEFAULTS, ...stored };
 
     if (autoplay) {
@@ -357,7 +357,7 @@ export async function saveSettings(
 
     let autoplay: { source: string; seeds: string } | 'delete' | null = null;
     if (source !== undefined || seeds !== undefined) {
-        const current = await client.db.getAutoplaySetting(guildId).catch(() => null);
+        const current = await client.db.guilds.autoplay(guildId).catch(() => null);
         const chosenSeeds = resolveAutoplaySeeds(
             seeds,
             current?.seeds,
@@ -374,7 +374,7 @@ export async function saveSettings(
         autoplay = 'delete';
     }
 
-    await client.db.applySettings(guildId, entries, autoplay);
+    await client.db.guilds.applySettings(guildId, entries, autoplay);
 }
 
 /**

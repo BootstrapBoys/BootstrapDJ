@@ -93,8 +93,8 @@ async function recordRecentPlay(
         return;
     }
     if (dispatcher.restoring) return;
-    await client.db
-        .recordRecentTrack(
+    await client.db.sessions
+        .recordRecent(
             dispatcher.guildId,
             JSON.stringify(toSaved(track)),
             track.info.title,
@@ -199,7 +199,7 @@ export default class TrackStart extends Event {
         const channel = guild.channels.cache.get(dispatcher.channelId);
         if (!channel?.isTextBased()) return;
 
-        const settings = await this.client.db.getGuildSettings(guild.id);
+        const settings = await this.client.db.guilds.settings(guild.id);
         const language = settings.language ?? this.client.config.defaultLanguage;
         await applyAutomaticVolume(this.client, player, track, dispatcher, settings);
         await sendAnnouncement(
@@ -212,7 +212,7 @@ export default class TrackStart extends Event {
         );
 
         const embed = nowPlayingEmbed(this.client, track, language);
-        const setup = await this.client.db.getSetup(guild.id);
+        const setup = await this.client.db.setup.getSetup(guild.id);
         this.client.logger.debug(
             `[setup] trackStart guild=${guild.id} dispatcherChannel=${dispatcher.channelId} setupText=${
                 setup?.textId ?? 'none'
@@ -364,9 +364,9 @@ export async function checkDj(
     client: BootstrapClient,
     interaction: DjInteraction
 ): Promise<boolean> {
-    const dj = await client.db.getDj(interaction.guildId);
+    const dj = await client.db.permissions.getDj(interaction.guildId);
     if (!dj?.mode) return true;
-    const roles = await client.db.getRoles(interaction.guildId);
+    const roles = await client.db.permissions.getRoles(interaction.guildId);
     if (!roles.length) return false;
     const hasDjRole = interaction.member.roles.cache.some(role =>
         roles.some(entry => entry.roleId === role.id)

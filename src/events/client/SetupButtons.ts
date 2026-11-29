@@ -63,8 +63,8 @@ export default class SetupButtons extends Event {
 
     private async language(interaction: SetupInteraction): Promise<string> {
         if (!this.client.db) return this.client.config?.defaultLanguage ?? 'en-US';
-        const settings = await this.client.db
-            .getGuildSettings(interaction.guildId)
+        const settings = await this.client.db.guilds
+            .settings(interaction.guildId)
             .catch(() => ({}) as Record<string, string>);
         return settings.language ?? this.client.config?.defaultLanguage ?? 'en-US';
     }
@@ -83,7 +83,7 @@ export default class SetupButtons extends Event {
         player: Dispatcher,
         messageId: string
     ): Promise<boolean> {
-        const setup = await this.client.db.getSetup(interaction.guildId);
+        const setup = await this.client.db.setup.getSetup(interaction.guildId);
         return setup?.messageId !== messageId || player.hasTrackScopedNowPlayingMessage(messageId);
     }
 

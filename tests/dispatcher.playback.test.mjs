@@ -17,8 +17,8 @@ function playbackDispatcher(overrides = {}) {
     dispatcher.client.queue = new Map([[dispatcher.guildId, dispatcher]]);
     dispatcher.client.db.saveSession = async () => {};
     dispatcher.client.db.deleteSession = async () => {};
-    dispatcher.client.db.get_247 = async () => null;
-    dispatcher.client.db.getGuildSettings = async () => ({});
+    dispatcher.client.db.setup = { get_247: async () => null };
+    dispatcher.client.db.guilds.settings = async () => ({});
     dispatcher.persist = async () => {};
     const calls = { play: 0, stop: 0, pause: [], seek: [] };
     dispatcher.player = {
@@ -171,7 +171,7 @@ test('stop clears queue, history, loop, autoplay, seeds, and deletes the session
 
 test('pause arms the configured pause timeout through the engine adapter', async () => {
     const dispatcher = playbackDispatcher();
-    dispatcher.client.db.getGuildSettings = async () => ({ timeoutpause: '2' });
+    dispatcher.client.db.guilds.settings = async () => ({ timeoutpause: '2' });
 
     dispatcher.pause();
     await new Promise(resolve => setImmediate(resolve));

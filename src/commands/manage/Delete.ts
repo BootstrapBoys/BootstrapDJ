@@ -49,7 +49,7 @@ export default class Delete extends Command {
         const name = args.join(' ').trim();
         const embed = client.embed();
 
-        if (!(await client.db.getPLaylist(author.id, name))) {
+        if (!(await client.db.playlists.get(author.id, name))) {
             return await ctx.sendMessage({
                 embeds: [
                     embed.setColor(client.color.red).setDescription(this.copy(ctx, 'notExist')),
@@ -57,8 +57,8 @@ export default class Delete extends Command {
             });
         }
 
-        const songs = await client.db.getSong(author.id, name);
-        if (!(await client.db.deletePlaylist(author.id, name))) {
+        const songs = await client.db.playlists.songs(author.id, name);
+        if (!(await client.db.playlists.remove(author.id, name))) {
             return await ctx.sendMessage({
                 embeds: [
                     embed

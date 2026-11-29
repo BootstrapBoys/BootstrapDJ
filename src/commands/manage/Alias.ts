@@ -112,7 +112,7 @@ export default class Alias extends Command {
 
         switch (action) {
             case 'list': {
-                const aliases = await client.db.listCommandAliases(guild.id, author.id);
+                const aliases = await client.db.permissions.listCommandAliases(guild.id, author.id);
                 if (aliases.length === 0) {
                     return await this.reply(client, ctx, this.copy(ctx, 'noAliases'));
                 }
@@ -130,7 +130,11 @@ export default class Alias extends Command {
                 });
             }
             case 'clear': {
-                const removed = await client.db.clearCommandAliases(guild.id, scope, userId);
+                const removed = await client.db.permissions.clearCommandAliases(
+                    guild.id,
+                    scope,
+                    userId
+                );
                 return await this.reply(
                     client,
                     ctx,
@@ -150,7 +154,12 @@ export default class Alias extends Command {
         }
 
         if (action === 'remove') {
-            const removed = await client.db.deleteCommandAlias(guild.id, scope, userId, alias);
+            const removed = await client.db.permissions.deleteCommandAlias(
+                guild.id,
+                scope,
+                userId,
+                alias
+            );
             return await ctx.sendMessage({
                 embeds: [
                     client
@@ -178,7 +187,7 @@ export default class Alias extends Command {
             return await this.reply(client, ctx, this.copy(ctx, 'alreadyExists', { alias }), true);
         }
 
-        await client.db.setCommandAlias(guild.id, scope, userId, alias, target);
+        await client.db.permissions.setCommandAlias(guild.id, scope, userId, alias, target);
         return await ctx.sendMessage({
             embeds: [
                 client

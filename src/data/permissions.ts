@@ -6,13 +6,10 @@ import type {
     PrismaClient,
     Role,
 } from '../generated/prisma/client.js';
-import { SetupStore } from './setup.js';
 
 /** Command mappings, aliases, permission rules, and DJ role configuration. */
-export class PermissionStore extends SetupStore {
-    public constructor(prisma: PrismaClient) {
-        super(prisma);
-    }
+export class PermissionStore {
+    public constructor(private readonly prisma: PrismaClient) {}
 
     public async getCommandMapping(
         guildId: string,
@@ -179,6 +176,15 @@ export class PermissionStore extends SetupStore {
         const allowed = matches.some(rule => rule.allow);
         const denied = matches.some(rule => !rule.allow);
         return allowed || !denied;
+    }
+
+    /** DJ mode is a permission-layer write: one row per guild. */
+    public async setDj(guildId: string, mode: boolean): Promise<void> {
+        await this.prisma.dj.upsert({
+            where: { guildId },
+            create: { guildId, mode },
+            update: { mode },
+        });
     }
 
     public async getDj(guildId: string): Promise<Dj | null> {

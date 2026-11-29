@@ -118,8 +118,8 @@ export default class Settings extends Command {
         ctx: Context,
         guildId: string
     ): Promise<unknown> {
-        const values = await client.db.getGuildSettings(guildId);
-        const autoplay = await client.db.getAutoplaySetting(guildId).catch(() => null);
+        const values = await client.db.guilds.settings(guildId);
+        const autoplay = await client.db.guilds.autoplay(guildId).catch(() => null);
         const lines = Object.entries(DEFAULTS)
             .filter(([name]) => name !== 'autoplaysource' && name !== 'autoplayseeds')
             .map(([name, fallback]) => {
@@ -148,12 +148,12 @@ export default class Settings extends Command {
         key: string,
         value: string
     ): Promise<unknown> {
-        const current = await client.db.getAutoplaySetting(guildId).catch(() => null);
+        const current = await client.db.guilds.autoplay(guildId).catch(() => null);
         // The reset form carries no value, so it must be handled before the
         // status branch: `settings autoplayreset` used to print the status and
         // never delete the override.
         if (key === 'autoplayreset') {
-            await client.db.deleteAutoplaySetting(guildId);
+            await client.db.guilds.deleteAutoplay(guildId);
             return await ctx.sendMessage({
                 embeds: [
                     client
@@ -188,7 +188,7 @@ export default class Settings extends Command {
             if (!isAutoplaySource(source)) {
                 return await this.fail(client, ctx, this.copy(ctx, 'sourceInvalid'));
             }
-            await client.db.setAutoplaySetting(guildId, {
+            await client.db.guilds.setAutoplay(guildId, {
                 source,
                 seeds: resolveAutoplaySeeds(undefined, current?.seeds, client.config.autoplaySeeds),
             });
@@ -204,7 +204,7 @@ export default class Settings extends Command {
 
         const seeds = splitSeeds(value);
         if (seeds.length === 0) return await this.fail(client, ctx, this.copy(ctx, 'provideSeed'));
-        await client.db.setAutoplaySetting(guildId, { source: 'curated', seeds: seeds.join(', ') });
+        await client.db.guilds.setAutoplay(guildId, { source: 'curated', seeds: seeds.join(', ') });
         return await ctx.sendMessage({
             embeds: [
                 client
@@ -221,7 +221,7 @@ export default class Settings extends Command {
         const field = this.read(ctx, args);
 
         if (field.reset) {
-            const removed = await client.db.resetGuildSettings(guild.id);
+            const removed = await client.db.guilds.resetSettings(guild.id);
             return await ctx.sendMessage({
                 embeds: [
                     client
@@ -251,7 +251,7 @@ export default class Settings extends Command {
         }
 
         if (!field.value) {
-            const current = (await client.db.getGuildSetting(guild.id, key)) ?? DEFAULTS[key];
+            const current = (await client.db.guilds.setting(guild.id, key)) ?? DEFAULTS[key];
             return await ctx.sendMessage({
                 embeds: [
                     client
@@ -273,7 +273,7 @@ export default class Settings extends Command {
             return await this.fail(client, ctx, this.invalidValue(ctx, key));
         }
 
-        await client.db.setGuildSetting(guild.id, key, value);
+        await client.db.guilds.setSetting(guild.id, key, value);
         // The confirmation must be written in the language just selected.
         if (key === 'language') ctx.setLanguage(value);
         return await ctx.sendMessage({

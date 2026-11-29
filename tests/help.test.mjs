@@ -14,7 +14,11 @@ function makeClient(overrides = {}) {
         user: { username: 'BootstrapDJ' },
         commands: new Map(),
         aliases: new Map(),
-        db: { get: async () => ({ prefix: '!' }) },
+        db: {
+            guilds: {
+                get: async () => ({ prefix: '!' }),
+            },
+        },
         ...overrides,
     };
 }

@@ -11,7 +11,7 @@ import {
 import { parseFlagArgs } from '../../lib/flagArgs.js';
 import { tr } from '../../lib/i18nContext.js';
 
-type SettingRow = Awaited<ReturnType<BootstrapClient['db']['getAutoplaySetting']>>;
+type SettingRow = Awaited<ReturnType<BootstrapClient['db']['guilds']['autoplay']>>;
 type Input = { source?: AutoplaySource; seeds?: string; reset: boolean };
 
 export default class AutoplayConfig extends Command {
@@ -65,7 +65,7 @@ export default class AutoplayConfig extends Command {
         const member = ctx.member;
         if (!(member instanceof GuildMember)) return false;
         if (member.permissions.has(PermissionFlagsBits.ManageGuild)) return true;
-        const roles = await client.db.getRoles(guildId);
+        const roles = await client.db.permissions.getRoles(guildId);
         if (roles.length === 0) return false;
         const configured = new Set(roles.map(role => role.roleId));
         return member.roles.cache.some(role => configured.has(role.id));
@@ -153,11 +153,11 @@ export default class AutoplayConfig extends Command {
             return await this.fail(client, ctx, this.copy(ctx, 'forbidden'));
         }
 
-        const setting = await client.db.getAutoplaySetting(guild.id).catch(() => null);
+        const setting = await client.db.guilds.autoplay(guild.id).catch(() => null);
         const input = this.readInput(args);
 
         if (input.reset) {
-            await client.db.deleteAutoplaySetting(guild.id);
+            await client.db.guilds.deleteAutoplay(guild.id);
             return await this.show(client, ctx, null);
         }
         if (!input.source && !input.seeds) return await this.show(client, ctx, setting);
@@ -176,11 +176,11 @@ export default class AutoplayConfig extends Command {
             setting?.seeds,
             client.config.autoplaySeeds
         );
-        await client.db.setAutoplaySetting(guild.id, { source, seeds: persisted });
+        await client.db.guilds.setAutoplay(guild.id, { source, seeds: persisted });
         return await this.show(
             client,
             ctx,
-            await client.db.getAutoplaySetting(guild.id).catch(() => null)
+            await client.db.guilds.autoplay(guild.id).catch(() => null)
         );
     }
 }

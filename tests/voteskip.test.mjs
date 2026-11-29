@@ -30,7 +30,11 @@ function harness() {
     };
     const client = {
         queue: new Map([['g1', player]]),
-        db: { getGuildSettings: async () => ({ voteskippercent: '50' }) },
+        db: {
+            guilds: {
+                settings: async () => ({ voteskippercent: '50' }),
+            },
+        },
         embed: () => new EmbedBuilder(),
         color: { red: 0xff0000, main: 0x2f3136 },
     };

@@ -64,7 +64,7 @@ export default class Add extends Command {
         if (!name) return await this.fail(client, ctx, this.copy(ctx, 'playlistRequired'));
         if (!query) return await this.fail(client, ctx, this.copy(ctx, 'songRequired'));
 
-        const playlist = await client.db.getPLaylist(author.id, name);
+        const playlist = await client.db.playlists.get(author.id, name);
         if (!playlist) return await this.fail(client, ctx, this.copy(ctx, 'notExist'));
 
         const result = await client.queue.search(query, await resolveSearchEngine(client, ctx));
@@ -74,7 +74,7 @@ export default class Add extends Command {
         let added = 0;
         let duplicates = 0;
         for (const track of tracks) {
-            if (await client.db.addSong(author.id, name, track)) added += 1;
+            if (await client.db.playlists.addSong(author.id, name, track)) added += 1;
             else duplicates += 1;
         }
         return await ctx.sendMessage({

@@ -136,8 +136,8 @@ test('a setup request rebuilds a stale player before searching', async () => {
     harness.client.user = { id: 'bot' };
     harness.client.logger = { info: () => {}, warn: () => {}, error: () => {} };
     harness.client.db = {
-        getSetup: async () => null,
-        getGuildSettings: async () => ({}),
+        setup: { getSetup: async () => null },
+        guilds: { settings: async () => ({}) },
     };
     const message = {
         inGuild: () => true,

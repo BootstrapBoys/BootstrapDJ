@@ -58,12 +58,12 @@ export default class StayConnected extends Command {
             return await this.reply(client, ctx, this.copy(ctx, 'noVoice'), client.color.red);
         }
 
-        if (await client.db.get_247(guild.id)) {
-            await client.db.delete_247(guild.id);
+        if (await client.db.setup.get_247(guild.id)) {
+            await client.db.setup.delete_247(guild.id);
             return await this.reply(client, ctx, this.copy(ctx, 'disabled'), client.color.red);
         }
 
-        await client.db.set_247(guild.id, textChannel.id, voiceChannel.id);
+        await client.db.setup.set_247(guild.id, textChannel.id, voiceChannel.id);
         if (!client.queue.get(guild.id)) {
             await client.queue.create(guild, voiceChannel, textChannel);
         }

@@ -245,8 +245,10 @@ function makeDashboardClient({ node = TEST_NODE } = {}) {
             },
         }),
         db: {
-            getGuildSettings: async () => ({}),
-            getAutoplaySetting: async () => null,
+            guilds: {
+                settings: async () => ({}),
+                autoplay: async () => null,
+            },
         },
     };
 }

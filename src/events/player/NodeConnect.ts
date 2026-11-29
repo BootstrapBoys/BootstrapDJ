@@ -36,19 +36,19 @@ export default class NodeConnect extends Event {
         const bot = this.client.user;
         if (!guild || !bot) return;
 
-        const stay = await this.client.db.get_247(guildId);
+        const stay = await this.client.db.setup.get_247(guildId);
         const row = Array.isArray(stay) ? stay[0] : stay;
         if (!row) return;
         const text = guild.channels.cache.get(row.textId);
         const voice = guild.channels.cache.get(row.voiceId);
         if (!text || !voice) return;
 
-        const lease = await this.client.db.getSessionLease(guildId).catch(() => null);
+        const lease = await this.client.db.sessions.lease(guildId).catch(() => null);
         if (lease && lease.expiresAt.getTime() > Date.now() && lease.botId !== bot.id) return;
         if (!lease && !(await this.client.preferredBotStatus(guildId)).allowed) return;
 
-        const claimed = await this.client.db
-            .claimSessionLease(
+        const claimed = await this.client.db.sessions
+            .claim(
                 guildId,
                 bot.id,
                 this.client.config.botName || bot.username,
@@ -59,9 +59,9 @@ export default class NodeConnect extends Event {
 
         if (
             !this.client.queue.has(guildId) &&
-            (await this.client.db.getSession(guildId).catch(() => null))
+            (await this.client.db.sessions.get(guildId).catch(() => null))
         ) {
-            await this.client.db.releaseSessionLease(guildId, bot.id).catch(() => {});
+            await this.client.db.sessions.release(guildId, bot.id).catch(() => {});
             return;
         }
 
@@ -69,7 +69,7 @@ export default class NodeConnect extends Event {
             await this.client.queue.create(guild, voice, text);
         } catch (error) {
             if (!this.client.queue.has(guildId)) {
-                await this.client.db.releaseSessionLease(guildId, bot.id).catch(() => {});
+                await this.client.db.sessions.release(guildId, bot.id).catch(() => {});
             }
             this.client.logger.warn(`[nodes] 24/7 rejoin failed for ${guild.id}: ${error}`);
         }
@@ -83,7 +83,7 @@ export default class NodeConnect extends Event {
         reportNodeReady(this.client, node, 'connect');
         this.switchBack(node);
 
-        const rows = await this.client.db.get_247();
+        const rows = await this.client.db.setup.get_247();
         if (!rows) return;
         const entries = Array.isArray(rows) ? rows : [rows];
         for (const [index, entry] of entries.entries()) {

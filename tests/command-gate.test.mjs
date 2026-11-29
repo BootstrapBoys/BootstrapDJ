@@ -43,9 +43,11 @@ function makeClient(overrides = {}) {
     return {
         preferredBotStatus: async () => ({ allowed: true, name: null }),
         db: {
-            isCommandAllowed: async () => true,
-            getDj: async () => null,
-            getRoles: async () => [],
+            permissions: {
+                isCommandAllowed: async () => true,
+                getDj: async () => null,
+                getRoles: async () => [],
+            },
         },
         queue: new Map(),
         cooldown: new Map(),
@@ -110,7 +112,12 @@ test('gate respects locked sessions but lets managers unlock', async () => {
 });
 
 test('gate honors command permissions, threads, disabled commands and channels', async () => {
-    const client = makeClient({ db: { ...makeClient().db, isCommandAllowed: async () => false } });
+    const client = makeClient({
+        db: {
+            ...makeClient().db,
+            permissions: { ...makeClient().db.permissions, isCommandAllowed: async () => false },
+        },
+    });
     assert.equal((await evaluateCommand(makeInput({ client }))).ok, false);
 
     const thread = await evaluateCommand(
@@ -249,8 +256,11 @@ test('gate checks active players and DJ roles', async () => {
     const djClient = makeClient({
         db: {
             ...makeClient().db,
-            getDj: async () => ({ mode: true }),
-            getRoles: async () => [{ roleId: 'dj-role' }],
+            permissions: {
+                ...makeClient().db.permissions,
+                getDj: async () => ({ mode: true }),
+                getRoles: async () => [{ roleId: 'dj-role' }],
+            },
         },
     });
     assert.match(
@@ -269,8 +279,11 @@ test('gate checks active players and DJ roles', async () => {
     const emptyRoles = makeClient({
         db: {
             ...makeClient().db,
-            getDj: async () => ({ mode: true }),
-            getRoles: async () => [],
+            permissions: {
+                ...makeClient().db.permissions,
+                getDj: async () => ({ mode: true }),
+                getRoles: async () => [],
+            },
         },
     });
     assert.match(

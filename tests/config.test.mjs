@@ -79,39 +79,39 @@ test.after(async () => {
 });
 
 test('guild settings round-trip and reset', async () => {
-    await db.setGuildSetting('g1', 'defaultvolume', '80');
-    await db.setGuildSetting('g1', 'defaultautoplay', 'true');
-    assert.equal(await db.getGuildSetting('g1', 'defaultvolume'), '80');
-    assert.deepEqual(await db.getGuildSettings('g1'), {
+    await db.guilds.setSetting('g1', 'defaultvolume', '80');
+    await db.guilds.setSetting('g1', 'defaultautoplay', 'true');
+    assert.equal(await db.guilds.setting('g1', 'defaultvolume'), '80');
+    assert.deepEqual(await db.guilds.settings('g1'), {
         defaultautoplay: 'true',
         defaultvolume: '80',
     });
-    assert.equal(await db.resetGuildSettings('g1'), 2);
-    assert.equal(await db.getGuildSetting('g1', 'defaultvolume'), null);
+    assert.equal(await db.guilds.resetSettings('g1'), 2);
+    assert.equal(await db.guilds.setting('g1', 'defaultvolume'), null);
 });
 
 test('a settings batch writes guild keys and autoplay in one transaction', async () => {
-    await db.applySettings(
+    await db.guilds.applySettings(
         'gbatch',
         { defaultvolume: '70', ephemeral: 'false' },
         { source: 'chart', seeds: 'alpha, beta' }
     );
 
-    assert.deepEqual(await db.getGuildSettings('gbatch'), {
+    assert.deepEqual(await db.guilds.settings('gbatch'), {
         defaultvolume: '70',
         ephemeral: 'false',
     });
-    const autoplay = await db.getAutoplaySetting('gbatch');
+    const autoplay = await db.guilds.autoplay('gbatch');
     assert.equal(autoplay.source, 'chart');
     assert.equal(autoplay.seeds, 'alpha, beta');
 
-    await db.applySettings('gbatch', {}, 'delete');
-    assert.equal(await db.getAutoplaySetting('gbatch'), null);
+    await db.guilds.applySettings('gbatch', {}, 'delete');
+    assert.equal(await db.guilds.autoplay('gbatch'), null);
 });
 
 test('a failed settings upsert rolls the whole batch back', async () => {
     await assert.rejects(() =>
-        db.applySettings(
+        db.guilds.applySettings(
             'gfail',
             { defaultvolume: '50', broken: null },
             {
@@ -121,76 +121,76 @@ test('a failed settings upsert rolls the whole batch back', async () => {
         )
     );
 
-    assert.deepEqual(await db.getGuildSettings('gfail'), {});
-    assert.equal(await db.getAutoplaySetting('gfail'), null);
+    assert.deepEqual(await db.guilds.settings('gfail'), {});
+    assert.equal(await db.guilds.autoplay('gfail'), null);
 });
 
 test('the settings cache returns a copy the caller cannot mutate', async () => {
-    await db.setGuildSetting('gcopy', 'defaultvolume', '55');
-    const first = await db.getGuildSettings('gcopy');
+    await db.guilds.setSetting('gcopy', 'defaultvolume', '55');
+    const first = await db.guilds.settings('gcopy');
     first.defaultvolume = '99';
 
-    assert.equal((await db.getGuildSettings('gcopy')).defaultvolume, '55');
+    assert.equal((await db.guilds.settings('gcopy')).defaultvolume, '55');
 });
 
 test('the settings cache expires instead of serving another process write forever', async () => {
-    await db.setGuildSetting('gttl', 'defaultvolume', '10');
-    await db.getGuildSettings('gttl');
+    await db.guilds.setSetting('gttl', 'defaultvolume', '10');
+    await db.guilds.settings('gttl');
 
     // Simulate a second bot process updating the same SQLite file.
     await prisma.guildSetting.update({
         where: { guildId_key: { guildId: 'gttl', key: 'defaultvolume' } },
         data: { value: '20' },
     });
-    assert.equal((await db.getGuildSettings('gttl')).defaultvolume, '10');
+    assert.equal((await db.guilds.settings('gttl')).defaultvolume, '10');
 
     const realNow = Date.now;
     Date.now = () => realNow() + 6_000;
     try {
-        assert.equal((await db.getGuildSettings('gttl')).defaultvolume, '20');
+        assert.equal((await db.guilds.settings('gttl')).defaultvolume, '20');
     } finally {
         Date.now = realNow;
     }
 });
 
 test('permission rules deny and allow by user or role', async () => {
-    assert.equal(await db.isCommandAllowed('g1', 'play', 'u1', []), true);
-    await db.setPermissionRule('g1', 'play', 'u1', 'user', false);
-    assert.equal(await db.isCommandAllowed('g1', 'play', 'u1', []), false);
-    assert.equal(await db.isCommandAllowed('g1', 'play', 'u2', []), true);
-    await db.setPermissionRule('g1', 'play', 'r1', 'role', true);
-    assert.equal(await db.isCommandAllowed('g1', 'play', 'u1', ['r1']), true);
-    assert.equal(await db.clearPermissionRules('g1', 'play'), 2);
+    assert.equal(await db.permissions.isCommandAllowed('g1', 'play', 'u1', []), true);
+    await db.permissions.setPermissionRule('g1', 'play', 'u1', 'user', false);
+    assert.equal(await db.permissions.isCommandAllowed('g1', 'play', 'u1', []), false);
+    assert.equal(await db.permissions.isCommandAllowed('g1', 'play', 'u2', []), true);
+    await db.permissions.setPermissionRule('g1', 'play', 'r1', 'role', true);
+    assert.equal(await db.permissions.isCommandAllowed('g1', 'play', 'u1', ['r1']), true);
+    assert.equal(await db.permissions.clearPermissionRules('g1', 'play'), 2);
 });
 
 test('server aliases take precedence over user aliases', async () => {
-    await db.setCommandAlias('g1', 'user', 'u1', 'b', 'play');
-    assert.equal((await db.getCommandAlias('g1', 'b', 'u1'))?.command, 'play');
-    await db.setCommandAlias('g1', 'server', '', 'b', 'playnext');
-    assert.equal((await db.getCommandAlias('g1', 'b', 'u1'))?.command, 'playnext');
-    assert.equal((await db.listCommandAliases('g1', 'u1')).length, 2);
-    assert.equal(await db.deleteCommandAlias('g1', 'server', '', 'b'), true);
-    assert.equal((await db.getCommandAlias('g1', 'b', 'u1'))?.command, 'play');
+    await db.permissions.setCommandAlias('g1', 'user', 'u1', 'b', 'play');
+    assert.equal((await db.permissions.getCommandAlias('g1', 'b', 'u1'))?.command, 'play');
+    await db.permissions.setCommandAlias('g1', 'server', '', 'b', 'playnext');
+    assert.equal((await db.permissions.getCommandAlias('g1', 'b', 'u1'))?.command, 'playnext');
+    assert.equal((await db.permissions.listCommandAliases('g1', 'u1')).length, 2);
+    assert.equal(await db.permissions.deleteCommandAlias('g1', 'server', '', 'b'), true);
+    assert.equal((await db.permissions.getCommandAlias('g1', 'b', 'u1'))?.command, 'play');
 });
 
 test('command mappings resolve server before user scope', async () => {
-    await db.setCommandMapping('g1', 'user', 'u1', 'r', 'play one');
-    assert.equal((await db.getCommandMapping('g1', 'r', 'u1'))?.expansion, 'play one');
-    await db.setCommandMapping('g1', 'server', '', 'r', 'play two');
-    assert.equal((await db.getCommandMapping('g1', 'r', 'u1'))?.expansion, 'play two');
-    assert.equal(await db.deleteCommandMapping('g1', 'server', '', 'r'), true);
-    assert.equal((await db.getCommandMapping('g1', 'r', 'u1'))?.expansion, 'play one');
+    await db.permissions.setCommandMapping('g1', 'user', 'u1', 'r', 'play one');
+    assert.equal((await db.permissions.getCommandMapping('g1', 'r', 'u1'))?.expansion, 'play one');
+    await db.permissions.setCommandMapping('g1', 'server', '', 'r', 'play two');
+    assert.equal((await db.permissions.getCommandMapping('g1', 'r', 'u1'))?.expansion, 'play two');
+    assert.equal(await db.permissions.deleteCommandMapping('g1', 'server', '', 'r'), true);
+    assert.equal((await db.permissions.getCommandMapping('g1', 'r', 'u1'))?.expansion, 'play one');
 });
 
 test('user prefixes round-trip and reset', async () => {
-    await db.setUserPrefix('g1', 'u1', '?');
-    assert.equal(await db.getUserPrefix('g1', 'u1'), '?');
-    assert.equal(await db.resetUserPrefix('g1', 'u1'), true);
-    assert.equal(await db.getUserPrefix('g1', 'u1'), null);
+    await db.users.setPrefix('g1', 'u1', '?');
+    assert.equal(await db.users.prefix('g1', 'u1'), '?');
+    assert.equal(await db.users.resetPrefix('g1', 'u1'), true);
+    assert.equal(await db.users.prefix('g1', 'u1'), null);
 });
 
 test('profiles store customization and privacy', async () => {
-    const profile = await db.setProfile('u1', {
+    const profile = await db.users.saveProfile('u1', {
         color: '#ff8800',
         bio: 'Music first',
         privacy: 'private',
@@ -198,14 +198,14 @@ test('profiles store customization and privacy', async () => {
     });
     assert.equal(profile.color, '#ff8800');
     assert.equal(profile.privacy, 'private');
-    assert.equal((await db.getProfile('u1'))?.bio, 'Music first');
+    assert.equal((await db.users.profile('u1'))?.bio, 'Music first');
 });
 
 test('game scores increment and rank by wins', async () => {
-    await db.incrementGameScore('g1', 'u1', true);
-    await db.incrementGameScore('g1', 'u1', false);
-    await db.incrementGameScore('g1', 'u2', true);
-    const board = await db.getGameLeaderboard('g1');
+    await db.stats.incrementGameScore('g1', 'u1', true);
+    await db.stats.incrementGameScore('g1', 'u1', false);
+    await db.stats.incrementGameScore('g1', 'u2', true);
+    const board = await db.stats.getGameLeaderboard('g1');
     assert.equal(board[0].userId, 'u2');
     assert.equal(board[0].wins, 1);
     assert.equal(board[0].plays, 1);
@@ -254,14 +254,14 @@ test('personal stats aggregate requested tracks and listener time', async () => 
             lastPlayed: new Date(),
         },
     });
-    const stats = await db.getUserStats('personal', 'u1');
+    const stats = await db.stats.getUserStats('personal', 'u1');
     assert.equal(stats.listenedSeconds, 7200);
     assert.equal(stats.totalPlays, 3);
     assert.equal(stats.totalSeconds, 420);
     assert.equal(stats.uniqueTracks, 2);
     assert.equal(stats.tracks[0].title, 'Track One');
     assert.equal(stats.tracks[0].plays, 2);
-    await db.recordTrackPlay(
+    await db.stats.recordTrackPlay(
         'personal',
         't3',
         'Track Three',
@@ -271,7 +271,7 @@ test('personal stats aggregate requested tracks and listener time', async () => 
         'https://example.com/3',
         'u1'
     );
-    const after = await db.getUserStats('personal', 'u1');
+    const after = await db.stats.getUserStats('personal', 'u1');
     assert.equal(after.totalPlays, 4);
     assert.equal(after.uniqueTracks, 3);
     assert.equal(after.totalSeconds, 480);
@@ -359,7 +359,7 @@ test('stats retention keeps recent rows and each guild top 100', async () => {
         },
     });
 
-    const result = await db.pruneStats({ now, retentionDays: 90, inactiveDays: 180 });
+    const result = await db.stats.pruneStats({ now, retentionDays: 90, inactiveDays: 180 });
     assert.deepEqual(result, { daily: 1, tracks: 3, listeners: 2, userTracks: 0, leases: 1 });
     assert.equal(await prisma.statsDaily.count({ where: { guildId: 'g1' } }), 1);
     assert.equal(await prisma.statsTrack.count({ where: { guildId: 'g1' } }), 100);

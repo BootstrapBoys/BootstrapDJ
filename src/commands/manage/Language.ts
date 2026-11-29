@@ -96,7 +96,7 @@ export default class Language extends Command {
                 ctx.t('common:language.invalid', { languages: availableLanguages() })
             );
         }
-        await client.db.setGuildSetting(guildId, 'language', language);
+        await client.db.guilds.setSetting(guildId, 'language', language);
         ctx.setLanguage(language);
         return await this.reply(
             client,
@@ -107,7 +107,7 @@ export default class Language extends Command {
 
     private async reset(client: BootstrapClient, ctx: Context, guildId: string): Promise<unknown> {
         const language = client.config.defaultLanguage;
-        await client.db.setGuildSetting(guildId, 'language', language);
+        await client.db.guilds.setSetting(guildId, 'language', language);
         ctx.setLanguage(language);
         return await this.reply(
             client,

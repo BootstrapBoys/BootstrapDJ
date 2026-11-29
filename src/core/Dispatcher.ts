@@ -716,7 +716,7 @@ export default class Dispatcher {
 
     private async autoplayColdStart(): Promise<Song | null> {
         const cold = await findColdStart({
-            getConfig: () => this.client.db.getAutoplaySetting(this.guildId),
+            getConfig: () => this.client.db.guilds.autoplay(this.guildId),
             config: this.client.config,
             chartSeed: () => this.chartSeed(),
             curatedSeed: seeds => this.curatedSeed(seeds),

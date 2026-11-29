@@ -35,10 +35,12 @@ function makeClient(initial = {}, player = null) {
     return {
         settings,
         db: {
-            getGuildSettings: async () => ({ ...settings }),
-            setGuildSetting: async (_guildId, key, value) => {
-                settings[key] = value;
-                return { guildId: 'g1', key, value };
+            guilds: {
+                settings: async () => ({ ...settings }),
+                setSetting: async (_guildId, key, value) => {
+                    settings[key] = value;
+                    return { guildId: 'g1', key, value };
+                },
             },
         },
         embed: () => new EmbedBuilder(),
@@ -215,7 +217,7 @@ test('listing shows entries and an empty blacklist reads clean', async () => {
     await command.run(client, ctx, ['songblacklist']);
     assert.equal(replies.at(-1).embeds[0].data.description, catalog.utilityBlacklistEmpty);
 
-    await client.db.setGuildSetting(
+    await client.db.guilds.setSetting(
         'g1',
         SONGBLACKLIST_KEY,
         JSON.stringify([{ id: USER_B, reason: 'spam' }])

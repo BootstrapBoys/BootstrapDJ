@@ -57,10 +57,10 @@ export default class Load extends Command {
         if (await rejectBlacklistedRequester(client, ctx)) return;
         const name = args.join(' ').trim();
 
-        const playlist = await client.db.getPLaylist(author.id, name);
+        const playlist = await client.db.playlists.get(author.id, name);
         if (!playlist) return await this.fail(client, ctx, this.copy(ctx, 'notExist'));
 
-        const rows = await client.db.getSong(author.id, name);
+        const rows = await client.db.playlists.songs(author.id, name);
         if (rows.length === 0) return await this.fail(client, ctx, this.copy(ctx, 'empty'));
 
         const { queued, skipped } = await enqueueStoredPlaylist(

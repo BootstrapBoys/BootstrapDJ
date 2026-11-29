@@ -29,11 +29,11 @@ async function handoffTick(client: BootstrapClient): Promise<void> {
     const botName = client.config.botName || botUser.username;
 
     for (const guildId of Array.from(client.queue.keys())) {
-        const refreshed = await client.db
-            .claimSessionLease(guildId, botUser.id, botName, sessionLeaseTtlMs(client))
+        const refreshed = await client.db.sessions
+            .claim(guildId, botUser.id, botName, sessionLeaseTtlMs(client))
             .catch(() => false);
         if (refreshed) continue;
-        const lease = await client.db.getSessionLease(guildId).catch(() => null);
+        const lease = await client.db.sessions.lease(guildId).catch(() => null);
         if (lease && lease.expiresAt.getTime() > Date.now() && lease.botId !== botUser.id) {
             // Another process won the guild. Stop the local player without
             // deleting the saved session so exactly one bot produces audio.
@@ -46,12 +46,12 @@ async function handoffTick(client: BootstrapClient): Promise<void> {
         }
     }
 
-    const sessionGuildIds = await client.db.getSessionGuildIds();
+    const sessionGuildIds = await client.db.sessions.guildIds();
     for (const guildId of sessionGuildIds) {
         if (!client.guilds.cache.has(guildId)) continue;
         if (client.queue.has(guildId)) continue;
         const now = Date.now();
-        const lease = await client.db.getSessionLease(guildId).catch(() => null);
+        const lease = await client.db.sessions.lease(guildId).catch(() => null);
         if (lease && lease.expiresAt.getTime() > now) {
             // This includes our own lease: a restore in progress already owns
             // the guild before its dispatcher appears in the queue map.
@@ -71,7 +71,7 @@ async function handoffTick(client: BootstrapClient): Promise<void> {
             if (!preferred.allowed) continue;
         }
 
-        const claimed = await client.db.claimSessionLease(
+        const claimed = await client.db.sessions.claim(
             guildId,
             botUser.id,
             botName,
@@ -81,9 +81,9 @@ async function handoffTick(client: BootstrapClient): Promise<void> {
         client.logger.info(
             `[lease] ${botUser.username} claimed ${guildId} (priority ${client.config.botPriority})`
         );
-        const session = await client.db.getSession(guildId).catch(() => null);
+        const session = await client.db.sessions.get(guildId).catch(() => null);
         if (!session) {
-            await client.db.releaseSessionLease(guildId, botUser.id).catch(() => {});
+            await client.db.sessions.release(guildId, botUser.id).catch(() => {});
             continue;
         }
         try {
@@ -92,7 +92,7 @@ async function handoffTick(client: BootstrapClient): Promise<void> {
             client.logger.error(`[lease] takeover failed for ${guildId}: ${error}`);
         } finally {
             if (!client.queue.has(guildId)) {
-                await client.db.releaseSessionLease(guildId, botUser.id).catch(() => {});
+                await client.db.sessions.release(guildId, botUser.id).catch(() => {});
             }
         }
     }

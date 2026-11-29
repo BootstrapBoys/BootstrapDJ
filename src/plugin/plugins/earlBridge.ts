@@ -326,7 +326,7 @@ export class EarlBridge {
             const payload = await readBody(req);
             const guildId = isRecord(payload) ? readField(payload, 'guildId') : undefined;
             if (guildId) {
-                await this.client.db.setVoiceListen(guildId, { enabled: false });
+                await this.client.db.voice.set(guildId, { enabled: false });
                 await this.refreshSetup(guildId);
             }
             sendJson(res, 200, { ok: true });
@@ -337,7 +337,7 @@ export class EarlBridge {
 
     private async optOuts(url: URL, res: ServerResponse): Promise<void> {
         const guildId = url.searchParams.get('guildId') ?? '';
-        const rows = guildId ? await this.client.db.listVoiceOptOuts(guildId) : [];
+        const rows = guildId ? await this.client.db.voice.optOuts(guildId) : [];
         sendJson(res, 200, { userIds: rows.map(row => row.userId) });
     }
 
@@ -430,9 +430,9 @@ export class EarlBridge {
 
             const guildId = this.client.config.guildId || this.client.guilds.cache.first()?.id;
             if (!guildId) return;
-            const state = await this.client.db.getVoiceListen(guildId);
+            const state = await this.client.db.voice.get(guildId);
             if (!state?.enabled) return;
-            await this.client.db.setVoiceListen(guildId, { enabled: false });
+            await this.client.db.voice.set(guildId, { enabled: false });
             await this.refreshSetup(guildId);
             this.client.logger.warn(
                 '[earl] listener was not active; cleared stale listening state'
@@ -684,7 +684,7 @@ export class EarlBridge {
     }
 
     private async textChannel(guild: Guild, requestedId?: string): Promise<TextChannel | null> {
-        const setup = await this.client.db.getSetup(guild.id);
+        const setup = await this.client.db.setup.getSetup(guild.id);
         const channelId = requestedId ?? setup?.textId;
         if (!channelId) return null;
         const channel =

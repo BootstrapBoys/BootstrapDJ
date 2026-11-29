@@ -125,9 +125,12 @@ export async function evaluateCommand(input: GateInput): Promise<GateResult> {
         return deny(t('errors:gate.locked'));
     }
 
-    const permitted = await client.db.isCommandAllowed(guildId, command.name, member.id, [
-        ...member.roleIds,
-    ]);
+    const permitted = await client.db.permissions.isCommandAllowed(
+        guildId,
+        command.name,
+        member.id,
+        [...member.roleIds]
+    );
     if (!permitted) return deny(t('errors:gate.notAllowed'));
 
     if (settings.allowthreads === 'false' && channel.isThread()) {
@@ -221,9 +224,9 @@ export async function evaluateCommand(input: GateInput): Promise<GateResult> {
         }
 
         if (command.player.dj) {
-            const dj = await client.db.getDj(guildId);
+            const dj = await client.db.permissions.getDj(guildId);
             if (dj && dj.mode) {
-                const djRole = await client.db.getRoles(guildId);
+                const djRole = await client.db.permissions.getRoles(guildId);
                 // `getRoles` returns an array; an empty array is truthy and
                 // used to fall through to the misleading role-missing reply.
                 if (!djRole.length) return deny(t('errors:gate.djRoleMissing'));
@@ -307,7 +310,7 @@ async function evaluateForwardedCommand(
         return { ok: true };
     }
 
-    const settings = await client.db.getGuildSettings(guild.id);
+    const settings = await client.db.guilds.settings(guild.id);
     return await evaluateCommand({
         client,
         command,

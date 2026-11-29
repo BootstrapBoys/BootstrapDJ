@@ -207,14 +207,14 @@ async function handleControl(
     if (method === 'GET' && path === '/internal/stats') {
         const guildId = url.searchParams.get('guildId') ?? '';
         const days = statsDays(url.searchParams.get('days'));
-        json(res, 200, await client.db.getStats(guildId, days));
+        json(res, 200, await client.db.stats.getStats(guildId, days));
         return;
     }
 
     if (method === 'POST' && path === '/internal/stats/clear') {
         const body = await readBody(req);
         const guildId = stringValue(body.guildId);
-        const removed = await client.db.clearStats(guildId);
+        const removed = await client.db.stats.clearStats(guildId);
         json(res, 200, { ok: true, removed });
         return;
     }
@@ -222,7 +222,7 @@ async function handleControl(
     if (method === 'GET' && path === '/internal/me/stats') {
         const guildId = url.searchParams.get('guildId') ?? '';
         const userId = url.searchParams.get('userId') ?? '';
-        json(res, 200, await client.db.getUserStats(guildId, userId));
+        json(res, 200, await client.db.stats.getUserStats(guildId, userId));
         return;
     }
 

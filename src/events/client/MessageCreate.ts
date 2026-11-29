@@ -131,8 +131,8 @@ export default class MessageCreate extends Event {
         let key = args.shift()?.toLowerCase();
         if (!key) return null;
 
-        const settings = await this.client.db.getGuildSettings(message.guildId);
-        const mapping = await this.client.db
+        const settings = await this.client.db.guilds.settings(message.guildId);
+        const mapping = await this.client.db.permissions
             .getCommandMapping(message.guildId, key, message.author.id)
             .catch(() => null);
         if (mapping) {
@@ -146,7 +146,7 @@ export default class MessageCreate extends Event {
 
         let command = this.commandFor(key);
         if (!command) {
-            const customAlias = await this.client.db
+            const customAlias = await this.client.db.permissions
                 .getCommandAlias(message.guildId, key, message.author.id)
                 .catch(() => null);
             if (customAlias) command = this.client.commands.get(customAlias.command);
@@ -171,11 +171,11 @@ export default class MessageCreate extends Event {
         if (!me || !member || !botId) return;
 
         const reply = this.responder(message);
-        const guild = await this.client.db.get(message.guildId);
+        const guild = await this.client.db.guilds.get(message.guildId);
         if (!guild) return;
 
-        const userPrefix = await this.client.db.getUserPrefix(message.guildId, message.author.id);
-        const setup = await this.client.db.getSetup(message.guildId);
+        const userPrefix = await this.client.db.users.prefix(message.guildId, message.author.id);
+        const setup = await this.client.db.setup.getSetup(message.guildId);
         const request = await this.resolveRequest(message, guild.prefix, userPrefix, botId);
         if (setup?.textId === message.channelId && !request?.command) {
             return this.client.emit('setupSystem', message);
@@ -233,7 +233,7 @@ export default class MessageCreate extends Event {
         ctx.setLanguage(settings.language ?? this.client.config.defaultLanguage);
         ctx.deleteAfter = deleteAfterSeconds(settings);
         ctx.setArgs(args);
-        void this.client.db.recordCommand(message.guildId, command.name).catch(() => {});
+        void this.client.db.stats.recordCommand(message.guildId, command.name).catch(() => {});
 
         try {
             await refreshStalePlayer(

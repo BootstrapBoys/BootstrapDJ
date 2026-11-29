@@ -81,7 +81,7 @@ export default class RemoveSong extends Command {
 
         if (!playlist || !query) return await this.fail(client, ctx, this.copy(ctx, 'missing'));
 
-        const data = await client.db.getPLaylist(author.id, playlist);
+        const data = await client.db.playlists.get(author.id, playlist);
         if (!data) return await this.fail(client, ctx, this.copy(ctx, 'notExist'));
         if (!client.queue.hasNode) {
             return await this.fail(client, ctx, this.copy(ctx, 'noNode'));
@@ -93,7 +93,7 @@ export default class RemoveSong extends Command {
         if (!track) return await this.fail(client, ctx, this.copy(ctx, 'noResults', { query }));
 
         const label = `[${track.info.title}](${track.info.uri})`;
-        const removed = await client.db.removeSong(author.id, data.name, trackKey(track));
+        const removed = await client.db.playlists.removeSong(author.id, data.name, trackKey(track));
         return await ctx.sendMessage({
             embeds: [
                 client

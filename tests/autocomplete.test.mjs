@@ -34,8 +34,10 @@ function makeEvent(overrides = {}) {
         guilds: { cache: new Map() },
         commands: new Map(),
         db: {
-            getPlaylists: async () => {
-                throw new Error('database unavailable');
+            playlists: {
+                list: async () => {
+                    throw new Error('database unavailable');
+                },
             },
         },
         queue: {

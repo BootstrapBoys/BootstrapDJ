@@ -97,7 +97,7 @@ export default class BootstrapClient extends Client {
     }
 
     public clearGuildSettingsCache(guildId: string): void {
-        this.db.clearGuildSettingsCache(guildId);
+        this.db.guilds.clearSettingsCache(guildId);
     }
 
     public embed(): EmbedBuilder {
@@ -116,8 +116,8 @@ export default class BootstrapClient extends Client {
     private startHeartbeat(): void {
         if (!this.config.botsFile || !this.user) return;
         const beat = (): void => {
-            void this.db
-                .heartbeatBot(this.user!.id, this.config.botName || this.user!.username)
+            void this.db.sessions
+                .heartbeat(this.user!.id, this.config.botName || this.user!.username)
                 .catch(() => {});
         };
         beat();
@@ -169,7 +169,7 @@ export default class BootstrapClient extends Client {
         }
         if (bots.length <= 1) return { allowed: true, name: null };
 
-        const lease = await this.db.getSessionLease(guildId).catch(() => null);
+        const lease = await this.db.sessions.lease(guildId).catch(() => null);
         if (lease && lease.expiresAt.getTime() > Date.now()) {
             return lease.botId === this.user.id
                 ? { allowed: true, name: lease.botName }
@@ -179,7 +179,7 @@ export default class BootstrapClient extends Client {
         if (!guild) return { allowed: true, name: null };
         for (const bot of bots) {
             if (bot.clientId === this.user.id) return { allowed: true, name: bot.name };
-            const presence = await this.db.getBotPresence(bot.clientId).catch(() => null);
+            const presence = await this.db.sessions.presence(bot.clientId).catch(() => null);
             if (!presence) continue;
             if (Date.now() - new Date(presence.lastSeen).getTime() > 90_000) continue;
             if (!guild.members.cache.has(bot.clientId)) continue;
@@ -194,7 +194,7 @@ export default class BootstrapClient extends Client {
         if (!Number.isFinite(intervalHours) || intervalHours <= 0) return;
         this.statsMaintenanceStarted = true;
         const run = (): void => {
-            void this.db
+            void this.db.stats
                 .pruneStats()
                 .then(result => {
                     const removed =

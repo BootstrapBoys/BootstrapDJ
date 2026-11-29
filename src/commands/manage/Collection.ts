@@ -219,20 +219,20 @@ export default class Collection extends Command {
         source: string,
         destination: string
     ): Promise<number> {
-        const rows = await client.db.getSong(authorId, source);
+        const rows = await client.db.playlists.songs(authorId, source);
         let copied = 0;
         for (const row of rows) {
             const entries = parsePlaylistRow(row.track);
             if (!entries) continue;
             for (const entry of entries) {
-                if (await client.db.addSong(authorId, destination, entry)) copied += 1;
+                if (await client.db.playlists.addSong(authorId, destination, entry)) copied += 1;
             }
         }
         return copied;
     }
 
     private async list(client: BootstrapClient, ctx: Context, request: Request): Promise<unknown> {
-        const playlists = await client.db.getPlaylists(request.authorId);
+        const playlists = await client.db.playlists.list(request.authorId);
         if (playlists.length === 0) {
             return await this.note(client, ctx, this.copy(ctx, 'noCollections'), client.color.main);
         }
@@ -258,7 +258,7 @@ export default class Collection extends Command {
         ctx: Context,
         request: Request
     ): Promise<unknown> {
-        const shares = await client.db.listCollectionShares(request.authorId);
+        const shares = await client.db.playlists.listShares(request.authorId);
         if (shares.length === 0) {
             return await this.note(client, ctx, this.copy(ctx, 'noShares'), client.color.main);
         }
@@ -280,14 +280,14 @@ export default class Collection extends Command {
         request: Request
     ): Promise<unknown> {
         if (!request.code) return await this.fail(client, ctx, this.copy(ctx, 'provideShareCode'));
-        const share = await client.db.getCollectionShare(request.code);
+        const share = await client.db.playlists.getShare(request.code);
         if (!share) return await this.fail(client, ctx, this.copy(ctx, 'invalidShareCode'));
 
         const destination = request.name || `${share.name} (imported)`;
-        if (await client.db.getPLaylist(request.authorId, destination)) {
+        if (await client.db.playlists.get(request.authorId, destination)) {
             return await this.fail(client, ctx, this.copy(ctx, 'nameExists'));
         }
-        await client.db.createPlaylist(request.authorId, destination);
+        await client.db.playlists.create(request.authorId, destination);
         const copied = await this.copyInto(client, share.ownerId, share.name, destination);
         return await this.note(
             client,
@@ -307,7 +307,7 @@ export default class Collection extends Command {
         request: Request
     ): Promise<unknown> {
         if (!request.code) return await this.fail(client, ctx, this.copy(ctx, 'provideShareCode'));
-        const removed = await client.db.deleteCollectionShare(request.authorId, request.code);
+        const removed = await client.db.playlists.deleteShare(request.authorId, request.code);
         return await this.note(
             client,
             ctx,
@@ -324,10 +324,10 @@ export default class Collection extends Command {
         if (request.name.length > NAME_LIMIT) {
             return await this.fail(client, ctx, this.copy(ctx, 'nameTooLong'));
         }
-        if (await client.db.getPLaylist(request.authorId, request.name)) {
+        if (await client.db.playlists.get(request.authorId, request.name)) {
             return await this.fail(client, ctx, this.copy(ctx, 'alreadyExists'));
         }
-        await client.db.createPlaylist(request.authorId, request.name);
+        await client.db.playlists.create(request.authorId, request.name);
         return await this.note(
             client,
             ctx,
@@ -341,7 +341,7 @@ export default class Collection extends Command {
         ctx: Context,
         request: Request
     ): Promise<unknown> {
-        const removed = await client.db.deletePlaylist(request.authorId, request.name);
+        const removed = await client.db.playlists.remove(request.authorId, request.name);
         return await this.note(
             client,
             ctx,
@@ -360,7 +360,8 @@ export default class Collection extends Command {
 
         let added = 0;
         for (const track of [player.current, ...player.queue]) {
-            if (await client.db.addSong(request.authorId, request.name, track)) added += 1;
+            if (await client.db.playlists.addSong(request.authorId, request.name, track))
+                added += 1;
         }
         return await this.note(
             client,
@@ -375,8 +376,8 @@ export default class Collection extends Command {
 
     private async share(client: BootstrapClient, ctx: Context, request: Request): Promise<unknown> {
         let code = randomBytes(4).toString('hex');
-        while (await client.db.getCollectionShare(code)) code = randomBytes(4).toString('hex');
-        await client.db.createCollectionShare(request.authorId, request.name, code);
+        while (await client.db.playlists.getShare(code)) code = randomBytes(4).toString('hex');
+        await client.db.playlists.createShare(request.authorId, request.name, code);
         return await this.note(
             client,
             ctx,
@@ -386,7 +387,7 @@ export default class Collection extends Command {
     }
 
     private async view(client: BootstrapClient, ctx: Context, request: Request): Promise<unknown> {
-        const rows = await client.db.getSong(request.authorId, request.name);
+        const rows = await client.db.playlists.songs(request.authorId, request.name);
         if (rows.length === 0) {
             return await this.note(
                 client,
@@ -422,7 +423,7 @@ export default class Collection extends Command {
         ctx: Context,
         request: Request
     ): Promise<unknown> {
-        const rows = await client.db.getSong(request.authorId, request.name);
+        const rows = await client.db.playlists.songs(request.authorId, request.name);
         const exported = buildPlaylistExport(request.name, rows);
         if (exported.count === 0) {
             return await this.fail(client, ctx, this.copy(ctx, 'empty', { name: request.name }));
@@ -452,7 +453,7 @@ export default class Collection extends Command {
     }
 
     private async clear(client: BootstrapClient, ctx: Context, request: Request): Promise<unknown> {
-        await client.db.clearPlaylist(request.authorId, request.name);
+        await client.db.playlists.clear(request.authorId, request.name);
         return await this.note(
             client,
             ctx,
@@ -479,7 +480,11 @@ export default class Collection extends Command {
                 this.copy(ctx, 'noResults', { query: request.query })
             );
 
-        const removed = await client.db.removeSong(request.authorId, request.name, trackKey(track));
+        const removed = await client.db.playlists.removeSong(
+            request.authorId,
+            request.name,
+            trackKey(track)
+        );
         const label = `[${track.info.title}](${track.info.uri})`;
         return await this.note(
             client,
@@ -498,7 +503,11 @@ export default class Collection extends Command {
         request: Request
     ): Promise<unknown> {
         if (!request.index) return await this.fail(client, ctx, this.copy(ctx, 'indexRequired'));
-        const removed = await client.db.removeSongAt(request.authorId, request.name, request.index);
+        const removed = await client.db.playlists.removeAt(
+            request.authorId,
+            request.name,
+            request.index
+        );
         return await this.note(
             client,
             ctx,
@@ -522,7 +531,8 @@ export default class Collection extends Command {
 
         let added = 0;
         for (const track of tracks) {
-            if (await client.db.addSong(request.authorId, request.name, track)) added += 1;
+            if (await client.db.playlists.addSong(request.authorId, request.name, track))
+                added += 1;
         }
         return await this.note(
             client,
@@ -542,7 +552,7 @@ export default class Collection extends Command {
     ): Promise<unknown> {
         if (!request.target) return await this.fail(client, ctx, this.copy(ctx, 'targetRequired'));
         const merge = request.action === 'merge';
-        if (!merge && (await client.db.getPLaylist(request.authorId, request.target))) {
+        if (!merge && (await client.db.playlists.get(request.authorId, request.target))) {
             return await this.fail(client, ctx, this.copy(ctx, 'targetExists'));
         }
 
@@ -551,22 +561,22 @@ export default class Collection extends Command {
             // Rename in place. Re-creating the playlist re-inserts every track,
             // silently drops rows that cannot be parsed, and can leave both
             // playlists behind when the delete fails.
-            const renamed = await client.db.renamePlaylist(
+            const renamed = await client.db.playlists.rename(
                 request.authorId,
                 request.name,
                 request.target
             );
             if (!renamed) {
-                const source = await client.db.getPLaylist(request.authorId, request.name);
+                const source = await client.db.playlists.get(request.authorId, request.name);
                 return await this.fail(
                     client,
                     ctx,
                     this.copy(ctx, source ? 'targetExists' : 'notExist')
                 );
             }
-            copied = (await client.db.getSong(request.authorId, request.target)).length;
+            copied = (await client.db.playlists.songs(request.authorId, request.target)).length;
         } else {
-            if (!merge) await client.db.createPlaylist(request.authorId, request.target);
+            if (!merge) await client.db.playlists.create(request.authorId, request.target);
             copied = await this.copyInto(client, request.authorId, request.name, request.target);
         }
 
@@ -606,7 +616,7 @@ export default class Collection extends Command {
         if (!guild || !author) return;
         if (await rejectBlacklistedRequester(client, ctx)) return;
 
-        const rows = await client.db.getSong(request.authorId, request.name);
+        const rows = await client.db.playlists.songs(request.authorId, request.name);
         if (rows.length === 0)
             return await this.fail(client, ctx, this.copy(ctx, 'emptyCollection'));
 
@@ -665,7 +675,7 @@ export default class Collection extends Command {
                 break;
         }
 
-        const collection = await client.db.getPLaylist(request.authorId, request.name);
+        const collection = await client.db.playlists.get(request.authorId, request.name);
         if (!collection) return await this.fail(client, ctx, this.copy(ctx, 'notExist'));
 
         switch (request.action) {

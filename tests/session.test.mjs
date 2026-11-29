@@ -107,7 +107,7 @@ test('saveSession upserts one row per guild', async () => {
     await db.saveSession(base);
     await db.saveSession({ ...base, volume: 55, paused: true, loop: 'queue', autoplay: true });
 
-    const rows = await db.getSessions();
+    const rows = await db.sessions.all();
     assert.equal(rows.length, 1);
     assert.equal(rows[0].volume, 55);
     assert.equal(rows[0].paused, true);
@@ -150,7 +150,7 @@ test('a session snapshot in flight cannot recreate a row deleted after it', asyn
         releaseSave();
         await Promise.all([saving, deleting]);
 
-        assert.equal(await db.getSession('race-g1'), null);
+        assert.equal(await db.sessions.get('race-g1'), null);
     } finally {
         db.sessions.save = originalSave;
         await db.deleteSession('race-g1');
@@ -158,36 +158,36 @@ test('a session snapshot in flight cannot recreate a row deleted after it', asyn
 });
 
 test('session leases are exclusive and can be released', async () => {
-    assert.equal(await db.claimSessionLease('g1', 'bot-a', 'Bot A', 60_000), true);
-    assert.equal(await db.claimSessionLease('g1', 'bot-b', 'Bot B', 60_000), false);
-    assert.equal(await db.claimSessionLease('g1', 'bot-a', 'Bot A', 60_000), true);
+    assert.equal(await db.sessions.claim('g1', 'bot-a', 'Bot A', 60_000), true);
+    assert.equal(await db.sessions.claim('g1', 'bot-b', 'Bot B', 60_000), false);
+    assert.equal(await db.sessions.claim('g1', 'bot-a', 'Bot A', 60_000), true);
 
-    await db.releaseSessionLease('g1', 'bot-b');
-    assert.equal(await db.claimSessionLease('g1', 'bot-b', 'Bot B', 60_000), false);
-    await db.releaseSessionLease('g1', 'bot-a');
-    assert.equal(await db.claimSessionLease('g1', 'bot-b', 'Bot B', 60_000), true);
+    await db.sessions.release('g1', 'bot-b');
+    assert.equal(await db.sessions.claim('g1', 'bot-b', 'Bot B', 60_000), false);
+    await db.sessions.release('g1', 'bot-a');
+    assert.equal(await db.sessions.claim('g1', 'bot-b', 'Bot B', 60_000), true);
 });
 
 test('session lease claims are atomic under a simultaneous takeover', async () => {
-    await db.releaseSessionLease('g1', 'bot-b');
+    await db.sessions.release('g1', 'bot-b');
     const results = await Promise.all([
-        db.claimSessionLease('g1', 'bot-a', 'Bot A', 60_000),
-        db.claimSessionLease('g1', 'bot-b', 'Bot B', 60_000),
+        db.sessions.claim('g1', 'bot-a', 'Bot A', 60_000),
+        db.sessions.claim('g1', 'bot-b', 'Bot B', 60_000),
     ]);
     assert.equal(results.filter(Boolean).length, 1);
 });
 
 test('an expired session lease can be adopted by another bot', async () => {
-    await db.releaseSessionLease('g1', 'bot-a');
-    await db.releaseSessionLease('g1', 'bot-b');
-    assert.equal(await db.claimSessionLease('g1', 'bot-a', 'Bot A', 1), true);
+    await db.sessions.release('g1', 'bot-a');
+    await db.sessions.release('g1', 'bot-b');
+    assert.equal(await db.sessions.claim('g1', 'bot-a', 'Bot A', 1), true);
     await new Promise(resolve => setTimeout(resolve, 10));
-    assert.equal(await db.claimSessionLease('g1', 'bot-b', 'Bot B', 60_000), true);
+    assert.equal(await db.sessions.claim('g1', 'bot-b', 'Bot B', 60_000), true);
 });
 
 test('recent-track history survives dispatcher lifetime', async () => {
     const song = makeSong('Hurt', { uri: 'https://x/1', author: 'NIN', encoded: 'ENC' });
-    await db.recordRecentTrack(
+    await db.sessions.recordRecent(
         'g1',
         JSON.stringify(toSaved(song)),
         song.info.title,
@@ -196,7 +196,7 @@ test('recent-track history survives dispatcher lifetime', async () => {
         'u1'
     );
 
-    const rows = await db.getRecentTracks('g1', 5);
+    const rows = await db.sessions.recent('g1', 5);
     assert.equal(rows.length, 1);
     assert.equal(rows[0].title, 'Hurt');
     assert.equal(rows[0].uri, 'https://x/1');
@@ -204,7 +204,7 @@ test('recent-track history survives dispatcher lifetime', async () => {
 
 test('deleteSession removes the row and tolerates a missing one', async () => {
     await db.deleteSession('g1');
-    assert.equal((await db.getSessions()).length, 0);
+    assert.equal((await db.sessions.all()).length, 0);
 
     await db.deleteSession('g1');
 });

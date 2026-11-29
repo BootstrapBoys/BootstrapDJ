@@ -67,7 +67,11 @@ function makeClient(player, response, overrides = {}) {
                 return response;
             },
         },
-        db: { getGuildSettings: async () => ({}) },
+        db: {
+            guilds: {
+                settings: async () => ({}),
+            },
+        },
         config: {
             searchEngine: 'dzsearch',
             prefixSearchEngine: 'ytsearch',
@@ -196,7 +200,7 @@ test('track limits and queue caps reject before enqueueing', async () => {
     const player = makePlayer([rawTrack('existing')]);
     const settings = async () => ({ maxtracklength: '1' });
     const client = makeClient(player, { loadType: LoadType.TRACK, data: rawTrack('Long', 2000) });
-    client.db.getGuildSettings = settings;
+    client.db.guilds.settings = settings;
     const ctx = makeCtx();
 
     await runPlayRequest(client, ctx, ['query'], 'queue');
@@ -216,7 +220,7 @@ test('the guild maxqueue override replaces MAX_QUEUE_SIZE in both directions', a
     const roomy = makePlayer([rawTrack('existing')]);
     const roomyClient = makeClient(roomy, { loadType: LoadType.TRACK, data: rawTrack('A') });
     roomyClient.config.maxQueueSize = 1;
-    roomyClient.db.getGuildSettings = async () => ({ maxqueue: '5' });
+    roomyClient.db.guilds.settings = async () => ({ maxqueue: '5' });
     const roomyCtx = makeCtx();
 
     await runPlayRequest(roomyClient, roomyCtx, ['query'], 'queue');
@@ -228,7 +232,7 @@ test('the guild maxqueue override replaces MAX_QUEUE_SIZE in both directions', a
     const strict = makePlayer([rawTrack('existing')]);
     const strictClient = makeClient(strict, { loadType: LoadType.TRACK, data: rawTrack('A') });
     strictClient.config.maxQueueSize = 100;
-    strictClient.db.getGuildSettings = async () => ({ maxqueue: '1' });
+    strictClient.db.guilds.settings = async () => ({ maxqueue: '1' });
     const strictCtx = makeCtx();
 
     await runPlayRequest(strictClient, strictCtx, ['query'], 'queue');
@@ -238,7 +242,7 @@ test('the guild maxqueue override replaces MAX_QUEUE_SIZE in both directions', a
     const blank = makePlayer([rawTrack('existing')]);
     const blankClient = makeClient(blank, { loadType: LoadType.TRACK, data: rawTrack('A') });
     blankClient.config.maxQueueSize = 1;
-    blankClient.db.getGuildSettings = async () => ({ maxqueue: ' ' });
+    blankClient.db.guilds.settings = async () => ({ maxqueue: ' ' });
     const blankCtx = makeCtx();
 
     await runPlayRequest(blankClient, blankCtx, ['query'], 'queue');
@@ -249,7 +253,7 @@ test('per-user queue limits are enforced', async () => {
     const player = makePlayer([rawTrack('existing')]);
     player.queue[0].info.requester = { id: 'user' };
     const client = makeClient(player, { loadType: LoadType.TRACK, data: rawTrack('new') });
-    client.db.getGuildSettings = async () => ({ maxuserqueue: '1' });
+    client.db.guilds.settings = async () => ({ maxuserqueue: '1' });
     const ctx = makeCtx();
 
     await runPlayRequest(client, ctx, ['query'], 'queue');
@@ -263,7 +267,7 @@ test('playlist limits and rejected tracks are reflected in the reply count', asy
         loadType: LoadType.PLAYLIST,
         data: { tracks: [rawTrack('Long', 2000), rawTrack('Short', 500)] },
     });
-    client.db.getGuildSettings = async () => ({ maxtracklength: '1' });
+    client.db.guilds.settings = async () => ({ maxtracklength: '1' });
     const ctx = makeCtx();
 
     await runPlayRequest(client, ctx, ['query'], 'queue');
@@ -310,7 +314,7 @@ test('playnext playlists obey per-user limits while the batch is still pending',
         loadType: LoadType.PLAYLIST,
         data: { tracks: [rawTrack('A'), rawTrack('B'), rawTrack('C')] },
     });
-    client.db.getGuildSettings = async () => ({ maxuserqueue: '1' });
+    client.db.guilds.settings = async () => ({ maxuserqueue: '1' });
     const ctx = makeCtx();
 
     await runPlayRequest(client, ctx, ['query'], 'next');
@@ -330,7 +334,7 @@ test('playnext playlists obey the configured queue cap while the batch is pendin
             tracks: [rawTrack('A'), rawTrack('B'), rawTrack('C'), rawTrack('D'), rawTrack('E')],
         },
     });
-    client.db.getGuildSettings = async () => ({ maxqueue: '2' });
+    client.db.guilds.settings = async () => ({ maxqueue: '2' });
     const ctx = makeCtx();
 
     await runPlayRequest(client, ctx, ['query'], 'next');

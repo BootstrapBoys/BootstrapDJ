@@ -23,7 +23,7 @@ export default class Ready extends Event {
 
     private async initializeSetups(): Promise<void> {
         try {
-            const setups = await this.client.db.getSetups();
+            const setups = await this.client.db.setup.getSetups();
             for (const setup of setups) {
                 if (!this.client.guilds.cache.has(setup.guildId)) continue;
                 try {

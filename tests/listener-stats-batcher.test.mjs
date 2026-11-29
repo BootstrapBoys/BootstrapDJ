@@ -26,8 +26,10 @@ function harness() {
             ],
         ]),
         db: {
-            recordListenerStatsBatch: async rows => {
-                writes.push(rows);
+            stats: {
+                recordListenerStatsBatch: async rows => {
+                    writes.push(rows);
+                },
             },
         },
     };
@@ -69,9 +71,9 @@ test('repeated samples merge instead of creating duplicate rows', async () => {
 
 test('failed listener batches are requeued for the next flush', async () => {
     const { client, writes } = harness();
-    const original = client.db.recordListenerStatsBatch;
+    const original = client.db.stats.recordListenerStatsBatch;
     let fail = true;
-    client.db.recordListenerStatsBatch = async rows => {
+    client.db.stats.recordListenerStatsBatch = async rows => {
         if (fail) {
             fail = false;
             throw new Error('database busy');
@@ -89,5 +91,5 @@ test('failed listener batches are requeued for the next flush', async () => {
         writes[0].map(row => [row.guildId, row.userId, row.seconds]),
         [['g1', 'u1', 60]]
     );
-    client.db.recordListenerStatsBatch = original;
+    client.db.stats.recordListenerStatsBatch = original;
 });

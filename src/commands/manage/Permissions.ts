@@ -89,7 +89,7 @@ export default class Permissions extends Command {
         const guild = ctx.guild;
         const author = ctx.author;
         if (!guild || !author) return;
-        const owner = await client.db.getGuildSetting(guild.id, 'ownerid');
+        const owner = await client.db.guilds.setting(guild.id, 'ownerid');
 
         if (action === 'claim' && owner) {
             return await this.reply(client, ctx, this.copy(ctx, 'alreadyOwned'), true);
@@ -102,7 +102,7 @@ export default class Permissions extends Command {
         if (!target || target instanceof Role) {
             return await this.reply(client, ctx, this.copy(ctx, 'mentionOwner'), true);
         }
-        await client.db.setGuildSetting(guild.id, 'ownerid', target.id);
+        await client.db.guilds.setSetting(guild.id, 'ownerid', target.id);
         return await this.reply(client, ctx, this.copy(ctx, 'ownerSet', { id: target.id }));
     }
 
@@ -136,11 +136,11 @@ export default class Permissions extends Command {
         }
 
         if (action === 'list') {
-            const rules = await client.db.getPermissionRules(guild.id);
+            const rules = await client.db.permissions.getPermissionRules(guild.id);
             if (rules.length === 0) {
                 return await this.reply(client, ctx, this.copy(ctx, 'noRules'));
             }
-            const owner = await client.db.getGuildSetting(guild.id, 'ownerid');
+            const owner = await client.db.guilds.setting(guild.id, 'ownerid');
             const lines = [
                 this.copy(ctx, 'ownerLine', {
                     owner: owner ? `<@${owner}>` : this.copy(ctx, 'unclaimed'),
@@ -164,7 +164,7 @@ export default class Permissions extends Command {
         }
 
         if (action === 'reset') {
-            const removed = await client.db.clearPermissionRules(
+            const removed = await client.db.permissions.clearPermissionRules(
                 guild.id,
                 commandName ?? undefined
             );
@@ -192,7 +192,7 @@ export default class Permissions extends Command {
         }
 
         const kind = selected instanceof Role ? 'role' : 'user';
-        const rule = await client.db.setPermissionRule(
+        const rule = await client.db.permissions.setPermissionRule(
             guild.id,
             command.name,
             selected.id,
