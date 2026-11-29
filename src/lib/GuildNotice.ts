@@ -1,6 +1,7 @@
-import { EmbedBuilder, Guild, TextChannel } from 'discord.js';
+import { EmbedBuilder, Guild } from 'discord.js';
 
 import { BootstrapClient } from '../core/index.js';
+import { resolveLogChannel } from './BotLog.js';
 import { DEFAULT_LANGUAGE, translate } from './i18n.js';
 
 /**
@@ -54,7 +55,7 @@ export async function postGuildNotice(
         )
         .setTimestamp();
 
-    const channel = await client.channels.fetch(client.config.logChannelId).catch(() => null);
-    if (!(channel instanceof TextChannel)) return;
+    const channel = await resolveLogChannel(client);
+    if (!channel) return;
     return await channel.send({ embeds: [embed] });
 }
