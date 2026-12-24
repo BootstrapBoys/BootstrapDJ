@@ -51,20 +51,20 @@
     },
     "homepage": "https://github.com/BootstrapBoys/BootstrapDJ#readme",
     "devDependencies": {
-        "@types/node": "~26.6.6",
+        "@types/node": "~26.6.12",
         "@types/signale": "^1.4.7",
-        "oxlint": "^1.92.0",
+        "oxlint": "^1.99.0",
         "oxlint-tsgolint": "^7.0.2006",
-        "prettier": "^3.9.10",
+        "prettier": "^3.10.3",
         "prisma": "^7.10.1",
-        "typescript": "^7.0.2"
+        "typescript": "^7.1.2"
     },
     "dependencies": {
         "@prisma/adapter-better-sqlite3": "^7.10.1",
         "@prisma/client": "^7.10.1",
         "discord.js": "^14.28.1",
-        "dotenv": "~18.0.9",
-        "i18next": "^27.1.1",
+        "dotenv": "~18.0.10",
+        "i18next": "^27.2.16",
         "shoukaku": "^4.3.0",
         "signale": "^1.4.0"
     },
